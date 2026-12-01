@@ -35,6 +35,11 @@ return {
 
     -- Optional: Better UI for suggestions
     completion = {
+      accept = {
+        auto_brackets = {
+          blocked_filetypes = { "kotlin" },
+        },
+      },
       list = { selection = { preselect = true, auto_insert = true } },
       -- menu = { border = "rounded" },
       -- documentation = { window = { border = "rounded" }, auto_show = true },
