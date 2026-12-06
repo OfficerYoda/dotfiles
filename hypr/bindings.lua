@@ -57,7 +57,7 @@ o.bind("SUPER + ALT + K", "Keybindings", "omarchy-menu-keybindings")
 
 -- Open btop in a normal (tiled) terminal on SUPER + SHIFT + T.
 -- { tui = "btop" } would reuse Omarchy's floating org.omarchy.btop window instead.
-o.bind("SUPER + SHIFT + T", "btop", { launch = "xdg-terminal-exec -e btop" })
+o.rebind("SUPER + SHIFT + T", "btop", { launch = "xdg-terminal-exec -e btop" })
 
 -- Cycle the shared workspace list, not only the focused monitor's list.
 o.rebind("SUPER + TAB", "Next workspace", hl.dsp.focus({ workspace = "e+1" }))
