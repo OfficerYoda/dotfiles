@@ -67,6 +67,11 @@
         "action": "provider.use",
         "effect": "allow",
         "resource": "openrouter"
+      },
+      {
+        "action": "provider.use",
+        "effect": "allow",
+        "resource": "hai-litellm"
       }
     ]
   },
@@ -101,27 +106,29 @@
     "hai-anthropic": {
       "canonical": "anthropic",
       "models": {
-        "claude-opus-4-8": {
+        "claude-haiku-5-5": {
           "limit": {
             "context": 1000000,
+            "input": 1000000,
             "output": 128000
           },
-          "name": "Opus 4.8"
+          "name": "Haiku 5.5"
         },
-        "claude-sonnet-4-6": {
-          "limit": {
-            "context": 200000,
-            "output": 128000
-          },
-          "name": "Sonnet 4.6"
-        },
-        "claude-sonnet-4-6[1m]": {
+        "claude-opus-5-5": {
           "limit": {
             "context": 1000000,
+            "input": 1000000,
             "output": 128000
           },
-          "modelID": "claude-sonnet-4-6",
-          "name": "Sonnet 4.6 (1M context)"
+          "name": "Opus 5.5"
+        },
+        "claude-sonnet-5-5": {
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 128000
+          },
+          "name": "Sonnet 5.5"
         }
       },
       "name": "HAI Anthropic",
@@ -133,53 +140,76 @@
     "hai-google": {
       "canonical": "google",
       "models": {
-        "gemini-3.8-flash": {
+        "gemini-4-argon": {
           "limit": {
-            "context": 1000000,
+            "context": 1048576,
+            "input": 1048576,
             "output": 65536
-          },
-          "name": "Gemini 3.8 Flash"
+          }
+        },
+        "gemini-4-carbon": {
+          "limit": {
+            "context": 1048576,
+            "input": 1048576,
+            "output": 65536
+          }
+        },
+        "gemini-4-hydrogen": {
+          "limit": {
+            "context": 1048576,
+            "input": 1048576,
+            "output": 65536
+          }
+        },
+        "gemini-4-neon": {
+          "limit": {
+            "context": 1048576,
+            "input": 1048576,
+            "output": 65536
+          }
         }
       },
       "name": "HAI Gemini",
       "settings": {
         "apiKey": "{env:HAI_PROXY_API_KEY}",
         "baseURL": "http://localhost:6655/gemini/v1beta"
-      }
+      },
+      "package": "@opencode/ai/providers/google"
     },
     "hai-openai": {
       "canonical": "openai",
       "models": {
-        "gpt-5.6-terra": {
-          "limit": {
-            "context": 200000,
-            "output": 128000
-          },
-          "name": "GPT-5.6 Terra"
-        },
         "gpt-6-astra": {
           "limit": {
             "context": 1050000,
+            "input": 872000,
             "output": 128000
-          },
-          "name": "GPT-6 Astra"
+          }
         },
         "gpt-6-luna": {
           "limit": {
             "context": 1050000,
+            "input": 872000,
             "output": 128000
-          },
-          "name": "GPT-6 Luna"
+          }
         },
         "gpt-6.1-sol": {
           "limit": {
             "context": 1050000,
+            "input": 872000,
             "output": 128000
-          },
-          "name": "GPT-6.1 Sol"
+          }
+        },
+        "gpt-6.1-terra": {
+          "limit": {
+            "context": 1050000,
+            "input": 872000,
+            "output": 128000
+          }
         }
       },
       "name": "HAI OpenAI",
+      "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "apiKey": "{env:HAI_PROXY_API_KEY}",
         "baseURL": "http://localhost:6655/openai/v1",
@@ -201,7 +231,7 @@
       ]
     },
     "title": {
-      "model": "hai-openai/gpt-5.6-luna"
+      "model": "hai-openai/gpt-6-luna"
     }
   },
   "plugins": [
