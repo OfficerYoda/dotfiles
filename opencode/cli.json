@@ -24,7 +24,9 @@
     "verbosity": "medium",
     "image_preview": false,
     "new_location": "launch",
-    "permissions": "prompt"
+    "permissions": "prompt",
+    "submit_scroll": "bottom",
+    "tps": true
   },
   "animations": true,
   "tabs": {
@@ -46,5 +48,8 @@
   },
   "terminal": {
     "copy": "select"
+  },
+  "debug": {
+    "devtools": false
   }
 }
