@@ -209,7 +209,7 @@
         }
       },
       "name": "HAI OpenAI",
-      "package": "@opencode/ai/providers/openai-compatible",
+      "package": "@opencode/ai/providers/openai-compatible-responses",
       "settings": {
         "apiKey": "{env:HAI_PROXY_API_KEY}",
         "baseURL": "http://localhost:6655/openai/v1",
