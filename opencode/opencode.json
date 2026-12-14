@@ -219,7 +219,7 @@
   },
   "agents": {
     "explore": {
-      "model": "hai-openai/gpt-6-luna#medium"
+      "model": "hai-anthropic/claude-haiku-5-5#medium"
     },
     "general": {
       "permissions": [
