@@ -123,6 +123,9 @@ abbr oc opencode
 abbr occ "opencode --continue"
 abbr cc claude
 
+abbr cbc fish_clipboard_copy
+abbr cbp fish_clipboard_paste
+
 alias bat "bat -pP"
 alias cat bat
 alias pyright basedpyright
