@@ -34,5 +34,8 @@ require("default.hypr.toggles")
 -- and window rules are applied top to bottom with the last match winning.
 o.window({ class = "^steam$", title = "^Steam$" }, { float = false })
 
+-- No titlebars on any window (Omarchy's hyprbars plugin adds them to floating windows).
+hl.window_rule({ match = { class = ".*" }, ["hyprbars:no_bar"] = true })
+
 -- Added by hyprmoncfg: its generated monitor rules load last, so nothing before this can override the applied layout.
 do local path = os.getenv("HOME") .. "/.config/hypr/hyprmoncfg-monitors.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end
