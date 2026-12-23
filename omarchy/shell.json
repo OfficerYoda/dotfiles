@@ -64,7 +64,6 @@
     "officeryoda.menu"
   ],
   "disabledPlugins": [
-    "omarchy.dock",
     "omarchy.lock",
     "omarchy.image-picker",
     "omarchy.menu"
