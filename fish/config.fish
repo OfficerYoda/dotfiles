@@ -13,6 +13,7 @@ if test -z "$EDITOR"
 end
 set -x SUDO_EDITOR "$EDITOR"
 set -x BAT_THEME ansi
+set -x OMARCHY_PATH /usr/share/omarchy
 
 # --- 2. INITIALIZATION ---
 

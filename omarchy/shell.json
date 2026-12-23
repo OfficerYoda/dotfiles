@@ -59,15 +59,15 @@
     "transparent": false
   },
   "cloneSourceRestores": [
-    "officeryoda.image-picker",
     "io.github.sirjul1337.lock-explorer",
-    "officeryoda.menu"
+    "officeryoda.menu",
+    "officeryoda.image-picker"
   ],
   "disabledPlugins": [
     "omarchy.dock",
-    "omarchy.image-picker",
     "omarchy.lock",
-    "omarchy.menu"
+    "omarchy.menu",
+    "omarchy.image-picker"
   ],
   "dock": {
     "autohide": true
@@ -78,13 +78,13 @@
   },
   "plugins": [
     {
-      "id": "officeryoda.image-picker"
-    },
-    {
       "design": "poster",
       "id": "io.github.sirjul1337.lock-explorer",
       "openAs": "panel",
       "tourSeen": true
+    },
+    {
+      "id": "officeryoda.image-picker"
     }
   ],
   "version": 1
