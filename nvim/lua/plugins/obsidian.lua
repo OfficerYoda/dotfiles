@@ -1,8 +1,13 @@
 return {
   "obsidian-nvim/obsidian.nvim",
   version = "*",
-  -- cond = vim.fn.getcwd():find(vim.fn.resolve(vim.fn.expand("~/Documents/vault")), 1, true) == 1,
-  ft = "markdown",
+  cmd = "Obsidian",
+  event = {
+    "BufReadPre " .. vim.fn.expand("~") .. "/Documents/vault/**.md",
+    "BufNewFile " .. vim.fn.expand("~") .. "/Documents/vault/**.md",
+    "BufReadPre " .. vim.fn.expand("~") .. "/Documents/h2d/**.md",
+    "BufNewFile " .. vim.fn.expand("~") .. "/Documents/h2d/**.md",
+  },
   opts = {
     workspaces = {
       {

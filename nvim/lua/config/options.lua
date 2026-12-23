@@ -5,10 +5,16 @@ require("config.remote_clipboard").setup()
 vim.opt.relativenumber = true
 vim.opt.winbar = "%=%m %f"
 
--- Enable spell checking
-vim.opt.spell = true
--- Set spell languages to US English and German
-vim.opt.spelllang = "en_us,de"
+-- Defer spell dictionary loading (~50-115ms) until a buffer is opened
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "InsertEnter" }, {
+  once = true,
+  callback = function()
+    vim.schedule(function()
+      vim.opt.spelllang = "en_us,de"
+      vim.opt.spell = true
+    end)
+  end,
+})
 
 -- Set soft wrap options
 -- vim.opt.wrap = true
