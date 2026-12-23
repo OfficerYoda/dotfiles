@@ -21,7 +21,7 @@
       ],
       "left": [
         {
-          "id": "omarchy.menu"
+          "id": "officeryoda.menu"
         },
         {
           "id": "officeryoda.workspaces"
@@ -60,12 +60,14 @@
   },
   "cloneSourceRestores": [
     "io.github.sirjul1337.lock-explorer",
-    "officeryoda.image-picker"
+    "officeryoda.image-picker",
+    "officeryoda.menu"
   ],
   "disabledPlugins": [
     "omarchy.dock",
     "omarchy.lock",
-    "omarchy.image-picker"
+    "omarchy.image-picker",
+    "omarchy.menu"
   ],
   "dock": {
     "autohide": true
