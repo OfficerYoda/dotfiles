@@ -47,9 +47,13 @@
           "id": "omarchy.bluetooth"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         }
-      ]
+      ],
+      "tray": []
     },
     "position": "top",
     "transparent": false
