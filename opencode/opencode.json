@@ -274,6 +274,10 @@
         "type": "local",
         "command": ["bunx", "@playwright/mcp@latest"]
       },
+      "email": {
+        "type": "local",
+        "command": ["/opt/homebrew/bin/uvx", "mcp-email-server@latest", "stdio"]
+      },
       "excel": {
         "type": "local",
         "command": ["/opt/homebrew/bin/uvx", "excel-mcp-server", "stdio"]
