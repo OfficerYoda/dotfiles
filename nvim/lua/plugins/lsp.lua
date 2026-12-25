@@ -8,6 +8,11 @@ return {
                     cmd = { "kotlin-lsp", "--stdio" },
                     single_file_support = false,
                 },
+                tinymist = {
+                    settings = {
+                        projectResolution = "lockDatabase",
+                    },
+                },
                 lua_ls = {
                     settings = {
                         Lua = {

@@ -8,7 +8,7 @@ return {
   -- },
   {
     "3rd/image.nvim",
-    ft = { "markdown", "vimwiki", "obsidian", "typst" },
+    ft = { "markdown", "vimwiki", "obsidian" },
     event = {
       "BufReadPre *.png",
       "BufReadPre *.jpg",
@@ -46,6 +46,9 @@ return {
             resolve_image_path = function(document_path, image_path, fallback)
               return fallback(document_path, image_path)
             end,
+          },
+          typst = {
+            enabled = false,
           },
           html = {
             enabled = false,
