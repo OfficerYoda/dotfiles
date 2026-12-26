@@ -275,6 +275,7 @@
         "command": ["bunx", "@playwright/mcp@latest"]
       },
       "email": {
+        "disabled": true,
         "type": "local",
         "command": ["/opt/homebrew/bin/uvx", "mcp-email-server@latest", "stdio"]
       },
