@@ -100,11 +100,14 @@
         "baseURL": "http://localhost:11434/v1"
       },
       "models": {
-        "hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M": {
-          "name": "Qwen 3.8 27B"
-        },
         "qwen4:35b-a3b-nvfp4": {
-          "name": "Qwen 4 35B-A3B"
+          "name": "Qwen 4 35B-A3B",
+          "variants": [
+            { "id": "off", "body": { "reasoning_effort": "none" } },
+            { "id": "low", "body": { "reasoning_effort": "low" } },
+            { "id": "high", "body": { "reasoning_effort": "high" } },
+            { "id": "xhigh", "body": { "reasoning_effort": "xhigh" } }
+          ]
         }
       }
     },
