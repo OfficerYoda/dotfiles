@@ -53,3 +53,6 @@
 -- Find its class with: hyprctl clients
 -- o.transparent_window("my-app")
 -- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
+
+-- Ghostty quick terminal should pop in instantly instead of fading.
+hl.layer_rule({ match = { namespace = "ghostty-quick-terminal" }, no_anim = true, animation = "none" })
