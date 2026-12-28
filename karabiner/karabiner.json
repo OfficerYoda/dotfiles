@@ -87,18 +87,19 @@
                         ]
                     },
                     {
-                        "description": "Caps Lock: Ctrl/Esc in Ghostty, Cmd/Esc elsewhere, Ctrl+Tab in Firefox/Zen, Ctrl+1-3 in Zen, Ctrl+NPFB in Raycast",
+                        "description": "Caps Lock: Ctrl/Esc in Ghostty/Rex, Cmd/Esc elsewhere, Ctrl+Tab in Firefox/Zen, Ctrl+1-3 in Zen, Ctrl+NPFB in Raycast",
                         "manipulators": [
                             {
                                 "conditions": [
                                     {
                                         "bundle_identifiers": [
-                                            "^com\\.mitchellh\\.ghostty$"
+                                            "^com\\.mitchellh\\.ghostty$",
+                                            "^com\\.superlogical\\.rex$"
                                         ],
                                         "type": "frontmost_application_if"
                                     }
                                 ],
-                                "description": "Ghostty: Caps Lock to Control (hold) and Escape (tap)",
+                                "description": "Ghostty/Rex: Caps Lock to Control (hold) and Escape (tap)",
                                 "from": {
                                     "key_code": "caps_lock",
                                     "modifiers": { "optional": ["any"] }
@@ -432,7 +433,8 @@
                                 "conditions": [
                                     {
                                         "bundle_identifiers": [
-                                            "^com\\.mitchellh\\.ghostty$"
+                                            "^com\\.mitchellh\\.ghostty$",
+                                            "^com\\.superlogical\\.rex$"
                                         ],
                                         "type": "frontmost_application_unless"
                                     }
