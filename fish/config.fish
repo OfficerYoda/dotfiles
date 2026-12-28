@@ -54,14 +54,14 @@ if status is-interactive
     end
 
     # Start tmux for local shells only, if not already inside tmux
-    if command -v tmux >/dev/null && not set -q TMUX && not set -q SSH_CONNECTION && not set -q SSH_CLIENT
-        if tmux has-session -t home 2>/dev/null
-            tmux attach -t home
-        else
-            cd ~
-            tmux new-session -s home
-        end
-    end
+    # if command -v tmux >/dev/null && not set -q TMUX && not set -q SSH_CONNECTION && not set -q SSH_CLIENT
+    #     if tmux has-session -t home 2>/dev/null
+    #         tmux attach -t home
+    #     else
+    #         cd ~
+    #         tmux new-session -s home
+    #     end
+    # end
 
     # --- 3. SHELL SETTINGS (from shell) ---
 
