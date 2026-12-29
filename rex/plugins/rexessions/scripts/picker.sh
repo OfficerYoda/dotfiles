@@ -20,15 +20,17 @@ jq -e --arg id "$origin_session" 'any(.sessions[]; .session_id == $id)' <<< "$se
 printf -v preview_command '%q ' /bin/bash "$script_dir/preview.sh"
 printf -v rows_command '%q ' /bin/bash "$script_dir/rows.sh"
 printf -v delete_command '%q ' /bin/bash "$script_dir/delete.sh"
+printf -v rename_command '%q ' /bin/bash "$script_dir/rename.sh"
 # Process substitution, so a slow host can't delay closing the picker.
 selection=$(FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= SHELL=/bin/bash fzf \
         --delimiter=$'\t' --with-nth=3.. --no-multi \
         --layout=reverse --border=rounded --prompt='Sessions > ' \
-        --header='Enter switch | ctrl-d delete | Esc cancel | Ctrl-/ preview | Ctrl-u scroll up' \
+        --header='Enter switch | ctrl-r rename | ctrl-d delete | Esc cancel | Ctrl-/ preview | Ctrl-u scroll up' \
         --preview="$preview_command {1} {2}" \
         --preview-window="right,$preview_size%,wrap,follow" \
         --bind='ctrl-/:toggle-preview,ctrl-u:preview-half-page-up' \
         --bind="ctrl-d:execute-silent($delete_command {1} {2})+reload($rows_command)" \
+        --bind="ctrl-r:execute($rename_command {1} {2} {3})+reload($rows_command)" \
         < <(/bin/bash "$script_dir/rows.sh"))
 status=$?
 case $status in

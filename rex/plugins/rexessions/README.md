@@ -63,6 +63,7 @@ action, `-C` alone does not replace the caller in `ctx.client_id`; the explicit
 | Escape / Ctrl+c | Cancel |
 | Ctrl+/ | Toggle preview |
 | Ctrl+u | Scroll the preview up |
+| Ctrl+r | Rename the highlighted session, on its machine. Asks for the new name, starting from the current one: Enter renames, Esc cancels. |
 | Ctrl+d | End the highlighted session, on its machine, and refresh the list. No confirmation; ending the current session also closes the picker. |
 
 Sessions are sorted by name within each machine. Duplicate names

@@ -52,6 +52,8 @@ elif args[:2] == ["client", "ls"]:
     else:
         clients = [{"client_id": "client:original", "info": {"kind": "app", "label": "mac"}}]
     print(json.dumps({"clients": clients}))
+elif args[:2] == ["session", "rename"]:
+    pass
 elif args[0] == "kill":
     pass
 elif args[0] == "new":
@@ -91,6 +93,16 @@ else:
 
 FAKE_FZF = r'''#!/usr/bin/env python3
 import json, os, shlex, subprocess, sys
+if "--bind=enter:print-query" in sys.argv:
+    # The rename prompt: TEST_RENAME is what the user types, unset is Esc.
+    query = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--query="))
+    header = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--header="))
+    with open(os.environ["TEST_LOG"], "a") as f:
+        f.write(json.dumps(["fzf-rename", query, header]) + "\n")
+    if "TEST_RENAME" not in os.environ:
+        sys.exit(130)
+    print(os.environ["TEST_RENAME"])
+    sys.exit(0)
 rows = sys.stdin.read().splitlines()
 with open(os.environ["TEST_FZF"], "w") as f:
     json.dump({"rows": rows, "args": sys.argv[1:],
@@ -275,6 +287,40 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(kills[0][kills[0].index("-S") + 1], "unix:///tmp/local.sock")
         self.assertEqual(kills[0][-1], "session:target")
         self.assertEqual(kills[1][kills[1].index("-S") + 1], "Remote")
+
+    def test_rename_asks_for_the_name_and_renames_on_the_right_server(self):
+        env = dict(self.env, REXESSIONS_REX=str(self.bin / "rex"), REXESSIONS_SERVER="unix:///tmp/local.sock")
+        for host, session, display, answer in (("", "session:target", "Same name", "new name"),
+                                               ("Remote", "session:remote", "Far (Remote)", "far 2"),
+                                               ("", "session:target", "Same name", None),
+                                               ("", "session:target", "Same name", "  "),
+                                               ("", "session:target", "Same name", "Same name"),
+                                               ("Empty", "new", "New Session (Empty)", "x")):
+            run_env = dict(env)
+            run_env.pop("TEST_RENAME", None)
+            if answer is not None:
+                run_env["TEST_RENAME"] = answer
+            result = subprocess.run(["/bin/bash", str(self.dir / "scripts/rename.sh"), host, session, display],
+                                    env=run_env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        prompts = [c for c in self.calls() if c[0] == "fzf-rename"]
+        self.assertEqual(len(prompts), 5)
+        self.assertEqual(prompts[1][1], "Far")
+        self.assertIn('Rename "Far" on Remote', prompts[1][2])
+        renames = [c for c in self.calls() if "rename" in c]
+        self.assertEqual(len(renames), 2)
+        self.assertEqual(renames[0][renames[0].index("-S") + 1], "unix:///tmp/local.sock")
+        self.assertEqual(renames[0][-2:], ["session:target", "new name"])
+        self.assertEqual(renames[1][renames[1].index("-S") + 1], "Remote")
+        self.assertEqual(renames[1][-2:], ["session:remote", "far 2"])
+
+    def test_picker_binds_ctrl_r_to_rename(self):
+        self.assertEqual(self.run_picker().returncode, 0)
+        args = json.loads((self.dir / "fzf.json").read_text())["args"]
+        bind = next(a for a in args if a.startswith("--bind=ctrl-r:"))
+        self.assertIn("rename.sh", bind)
+        self.assertIn("{3}", bind)
+        self.assertIn("reload(", bind)
 
     def test_picker_binds_ctrl_d_to_delete(self):
         self.assertEqual(self.run_picker().returncode, 0)
