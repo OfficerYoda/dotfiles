@@ -1,37 +1,24 @@
+-- Prefix: ctrl+;
 rex.bind("ctrl+;>c", "client.tab.new")
 rex.bind("ctrl+;>ctrl+c", "client.tab.new")
+rex.bind("ctrl+;>ctrl+r", "client.tab.rename")
 rex.bind("ctrl+;>z", "pane.zoom")
-rex.bind("ctrl+;>t", "client.toolbar.reveal")
-
 rex.bind("ctrl+;>v", "pane.split.right")
 rex.bind("ctrl+;>s", "pane.split.down")
-
--- tmux: tmux.reset.conf and tmux.conf.
--- Preserve the current file's eight bindings by user decision.
--- Rex rejects the supplied ^a spelling; ctrl+; prefix.
-rex.bind("ctrl+;>shift+h", "client.tab.previous")
-rex.bind("ctrl+;>r", "client.tab.rename")
-rex.bind("ctrl+;>shift+\\", "pane.split", { direction = "down" })
-rex.bind("ctrl+;>shift+'", "session.switch")
-rex.mode("repeat", { exclusive = true })
-rex.bind("ctrl+;>ctrl+r", "client.tab.rename")
-rex.bind("repeat/enter", "client.mode.exit")
-rex.bind("repeat/escape", "client.mode.exit")
-rex.bind("ctrl+;>,", "pane.resize", { amount = 20, direction = "left" })
-rex.bind("repeat/,", "pane.resize", { amount = 20, direction = "left" })
-rex.bind("ctrl+;>.", "pane.resize", { amount = 20, direction = "right" })
-rex.bind("repeat/.", "pane.resize", { amount = 20, direction = "right" })
-rex.bind("ctrl+;>-", "pane.resize", { amount = 7, direction = "down" })
-rex.bind("repeat/-", "pane.resize", { amount = 7, direction = "down" })
-rex.bind("ctrl+;>=", "pane.resize", { amount = 7, direction = "up" })
-rex.bind("repeat/=", "pane.resize", { amount = 7, direction = "up" })
+rex.bind("ctrl+;>p", "pane.new_floating")
+rex.bind("ctrl+;>[", "pane.copy_mode.enter")
+rex.bind("ctrl+;>shift+j", "session.next")
+rex.bind("ctrl+;>shift+k", "session.previous")
 rex.bind("ctrl+;>shift+s", "session.switch")
 rex.bind("ctrl+;>r", "client.config.reload")
 
--- Ctrl+; is the normal-mode prefix; keep the existing modal bindings below.
-rex.bind("ctrl+;>p", "pane.new_floating")
+rex.bind("ctrl+;>,", "pane.resize", { amount = 20, direction = "left" })
+rex.bind("ctrl+;>.", "pane.resize", { amount = 20, direction = "right" })
+rex.bind("ctrl+;>-", "pane.resize", { amount = 7, direction = "down" })
+rex.bind("ctrl+;>=", "pane.resize", { amount = 7, direction = "up" })
 
--- Floating minimize/restore popup logic stays here.
+rex.bind("ctrl+'", "com.superlogical.terminal.clear")
+
 local function tmux_window(ctx)
 	local view = assert(rex.session.view({ session_id = ctx.session_id }))
 	for _, window in ipairs(view.windows or {}) do
@@ -88,9 +75,23 @@ rex.action({
 })
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
 	rex.bind("ctrl+" .. key, "focus_back", { direction = dir })
-	rex.bind("ctrl+;>" .. key, "focus_back", { direction = dir })
 end
 
+-- pane.close does nothing on a tab's last pane, so close the tab instead.
+rex.action({
+	name = "close_pane_or_tab",
+	title = "Close Pane or Tab",
+	run = function(ctx)
+		local panes = 0
+		for _, layer in ipairs(tmux_window(ctx).layers or {}) do
+			panes = panes + #(layer.blocks or {})
+		end
+		rex.client.queue(panes > 1 and "pane.close" or "client.tab.close")
+	end,
+})
+rex.bind("ctrl+;>x", "close_pane_or_tab")
+
+-- Floating minimize/restore.
 local function tmux_popup(ctx, window, label, command)
 	return assert(rex.session.new_layer({
 		session_id = ctx.session_id,
@@ -104,8 +105,6 @@ local function tmux_popup(ctx, window, label, command)
 		}),
 	}))
 end
-
-rex.bind("ctrl+;>[", "pane.copy_mode.enter")
 
 rex.action({
 	name = "tmux_restore_float",
@@ -182,159 +181,8 @@ fi
 })
 rex.bind("ctrl+;>m", "tmux_minimize_restore")
 
--- pane.close does nothing on a tab's last pane, so close the tab instead.
-rex.action({
-	name = "close_pane_or_tab",
-	title = "Close Pane or Tab",
-	run = function(ctx)
-		local panes = 0
-		for _, layer in ipairs(tmux_window(ctx).layers or {}) do
-			panes = panes + #(layer.blocks or {})
-		end
-		rex.client.queue(panes > 1 and "pane.close" or "client.tab.close")
-	end,
-})
-rex.bind("ctrl+;>x", "close_pane_or_tab")
-
--- zellij: config.kdl; clear-defaults=true (only explicit source bindings).
--- Normal is global. Global ctrl+; is the prefix by user decision.
--- Modes with persistent controls stay exclusive; then_normal handles action+Normal.
-rex.action({
-	name = "then_normal",
-	title = "Run an action and return to normal mode",
-	args = { action = "string", args = "object?" },
-	run = function(ctx, args)
-		rex.client.queue(args.action, args.args or {})
-		rex.client.queue("client.mode.exit_all")
-	end,
-})
-local zellij_modes = {
-	"",
-	"resize",
-	"pane",
-	"scroll",
-	"search",
-	"entersearch",
-	"renametab",
-	"renamepane",
-	"session",
-	"tmux",
-}
-for _, name in ipairs(zellij_modes) do
-	if name ~= "" then
-		rex.mode(name, { exclusive = true })
-	end
-end
-
-rex.bind("resize/ctrl+n", "client.mode.exit_all")
-rex.bind("resize/h", "pane.resize", { direction = "left" })
-rex.bind("resize/left", "pane.resize", { direction = "left" })
-rex.bind("resize/j", "pane.resize", { direction = "down" })
-rex.bind("resize/down", "pane.resize", { direction = "down" })
-rex.bind("resize/k", "pane.resize", { direction = "up" })
-rex.bind("resize/up", "pane.resize", { direction = "up" })
-rex.bind("resize/l", "pane.resize", { direction = "right" })
-rex.bind("resize/right", "pane.resize", { direction = "right" })
-
-rex.bind("pane/h", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("pane/left", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("pane/l", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("pane/right", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("pane/j", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("pane/down", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("pane/k", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("pane/up", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("pane/n", "then_normal", { action = "pane.split", args = { direction = "auto" } })
-rex.bind("pane/d", "then_normal", { action = "pane.split", args = { direction = "down" } })
-rex.bind("pane/x", "then_normal", { action = "pane.close" })
-rex.bind("pane/z", "then_normal", { action = "pane.zoom" })
-
--- rex.bind("scroll/ctrl+s", "client.mode.exit_all")
--- Fullscreen apps such as Pi own their history; send their paging keys.
-rex.bind("scroll/ctrl+j", "pane.send_key", { key = "pagedown" })
-rex.bind("scroll/ctrl+k", "pane.send_key", { key = "pageup" })
-rex.bind("search/ctrl+/", "client.mode.exit_all")
-rex.bind("entersearch/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("entersearch/esc", "client.mode.enter", { name = "scroll" })
-rex.bind("entersearch/enter", "client.mode.enter", { name = "search" })
-rex.bind("renametab/ctrl+c", "client.mode.exit_all")
-rex.bind("renamepane/ctrl+c", "client.mode.exit_all")
-rex.bind("session/ctrl+x", "client.mode.enter", { name = "scroll" })
-
-rex.bind("tmux/[", "client.mode.enter", { name = "scroll" })
-rex.bind("tmux/ctrl+b", "then_normal", { action = "pane.send_key", args = { key = "ctrl+b" } })
-rex.bind("tmux/shift+'", "then_normal", { action = "pane.split", args = { direction = "down" } })
-rex.bind("tmux/shift+5", "then_normal", { action = "pane.split", args = { direction = "right" } })
-rex.bind("tmux/z", "then_normal", { action = "pane.zoom" })
-rex.bind("tmux/c", "then_normal", { action = "client.tab.new" })
-rex.bind("tmux/,", "client.mode.enter", { name = "renametab" })
-rex.bind("tmux/p", "then_normal", { action = "client.tab.previous" })
-rex.bind("tmux/n", "then_normal", { action = "client.tab.next" })
-rex.bind("tmux/left", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("tmux/right", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("tmux/down", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("tmux/up", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("tmux/h", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("tmux/l", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("tmux/j", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("tmux/k", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("tmux/o", "pane.focus_next")
-rex.bind("tmux/x", "then_normal", { action = "pane.close" })
-
--- Expand shared blocks once per mode; explicit entries override shared entries,
--- even when unsupported, so they do not silently acquire a different action.
-for _, name in ipairs(zellij_modes) do
-	local prefix = name == "" and "" or name .. "/"
-	rex.bind(prefix .. "alt+n", "pane.split", { direction = "auto" })
-	rex.bind(prefix .. "alt+h", "pane.focus", { direction = "left" })
-	rex.bind(prefix .. "alt+left", "pane.focus", { direction = "left" })
-	rex.bind(prefix .. "alt+l", "pane.focus", { direction = "right" })
-	rex.bind(prefix .. "alt+right", "pane.focus", { direction = "right" })
-	rex.bind(prefix .. "alt+j", "pane.focus", { direction = "down" })
-	rex.bind(prefix .. "alt+down", "pane.focus", { direction = "down" })
-	rex.bind(prefix .. "alt+k", "pane.focus", { direction = "up" })
-	rex.bind(prefix .. "alt+up", "pane.focus", { direction = "up" })
-	if name ~= "" then
-		if name ~= "entersearch" then
-			rex.bind(prefix .. "enter", "client.mode.exit_all")
-		end
-		if name ~= "entersearch" and name ~= "renametab" and name ~= "renamepane" then
-			rex.bind(prefix .. "esc", "client.mode.exit_all")
-		end
-	end
-	if name ~= "" and name ~= "pane" then
-		rex.bind(prefix .. "ctrl+a", "client.mode.enter", { name = "pane" })
-	end
-	if name ~= "resize" then
-		rex.bind(prefix .. "ctrl+n", "client.mode.enter", { name = "resize" })
-	end
-	if name ~= "scroll" and name ~= "entersearch" then
-		rex.bind(prefix .. "ctrl+s", "client.mode.enter", { name = "scroll" })
-	end
-	if name ~= "session" then
-		rex.bind(prefix .. "ctrl+x", "client.mode.enter", { name = "session" })
-	end
-	if name ~= "renametab" then
-		rex.bind(prefix .. "alt+r", "client.mode.enter", { name = "renametab" })
-	end
-	if name ~= "tmux" and name ~= "scroll" and name ~= "search" then
-		rex.bind(prefix .. "ctrl+b", "client.mode.enter", { name = "tmux" })
-	end
-end
-
--- Herdr: config.toml. No supported bindings; prefix+alt+g remains unbound.
-
--- Ghostty: config. No key bindings to migrate.
-
--- WezTerm: wezterm.lua.
-rex.bind("ctrl+q", "client.window.fullscreen.toggle")
-rex.bind("ctrl+'", "com.superlogical.terminal.clear")
-
 -- URLs from the focused pane’s scrollback, in a floating fuzzy picker.
 require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
 
 -- Rexessions: local sessions with fuzzy search and terminal previews.
-local rexessions = os.getenv("HOME") .. "/projects/rexessions/init.lua"
-if io.open(rexessions) then
-	dofile(rexessions).setup({ key = "ctrl+;>o" })
-end
+dofile(os.getenv("HOME") .. "/projects/rexessions/init.lua").setup({ key = "ctrl+;>o" })
