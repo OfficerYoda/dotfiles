@@ -20,8 +20,9 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `,` / `.` | Resize left / right by 20 |
 | `-` / `=` | Resize down / up by 7 |
 | `p` | New floating pane |
-| `b` | btop in a floating pane (80% × 80%); `q` closes it |
-| `m` | Minimize the focused floating pane, or restore one (fzf picker if several) |
+| `b` | btop in a floating pane (85% × 85%); `q` closes it |
+| `d` | lazydocker in a floating pane (85% × 85%); `q` closes it |
+| `m` | Minimize the focused floating pane, or restore one (fzf picker if several; `Ctrl+D` in the picker closes the highlighted pane) |
 | `[` | Copy mode (vim motions, `v` select, `y` copy, `q` quit) |
 | `u` | URL picker for the focused pane's scrollback ([rex-fzf-url](https://github.com/devert/rex-fzf-url)) |
 | `g` | Session picker with previews, including sessions on reachable hosts as `name (Host)` (`plugins/rexessions`, forked from [rexessions](https://github.com/omerxx/rexessions)) |
@@ -34,7 +35,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+h/j/k/l` | Focus pane left / down / up / right; going back returns to the pane you came from |
+| `Ctrl+h/j/k/l` | Focus pane left / down / up / right; going back returns to the pane you came from. In the restore and session pickers the key goes to fzf instead (`Ctrl+j/k` move through the list) |
 | `Ctrl+'` | Clear screen and scrollback |
 
 `Ctrl+h/j/k/l` are taken from the terminal (backspace, newline, kill line,

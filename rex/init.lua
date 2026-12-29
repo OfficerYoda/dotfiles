@@ -55,14 +55,24 @@ for index = 1, 9 do
 end
 
 -- tmux-style focus: moving back the way you came returns to the pane you left.
+-- In these fzf pickers the key goes to fzf instead, to move through the list.
+local pickers = { ["Restore minimized pane"] = true, rexessions = true }
 local came_from = {}
 local opposite = { left = "right", right = "left", up = "down", down = "up" }
 rex.action({
 	name = "focus_back",
 	title = "Focus Pane (remember origin)",
-	args = { direction = "string" },
+	args = { direction = "string", key = "string" },
 	run = function(ctx, args)
-		local from = ctx.block_id or tmux_window(ctx).focused_block_id
+		local window = tmux_window(ctx)
+		local from = ctx.block_id or window.focused_block_id
+		for _, layer in ipairs(window.layers or {}) do
+			for _, block in ipairs(layer.blocks or {}) do
+				if block.block_id == from and pickers[block.label] then
+					return rex.client.queue("pane.send_key", { key = args.key })
+				end
+			end
+		end
 		local target = came_from[from] and came_from[from][args.direction]
 		if not (target and rex.call("session.focus_block", { session_id = ctx.session_id, block_id = target })) then
 			assert(rex.call("session.focus_direction", { session_id = ctx.session_id, direction = args.direction }))
@@ -75,7 +85,7 @@ rex.action({
 	end,
 })
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
-	rex.bind("ctrl+" .. key, "focus_back", { direction = dir })
+	rex.bind("ctrl+" .. key, "focus_back", { direction = dir, key = "ctrl+" .. key })
 end
 
 -- pane.close does nothing on a tab's last pane, so close the tab instead.
@@ -93,11 +103,12 @@ rex.action({
 rex.bind("ctrl+;>x", "close_pane_or_tab")
 
 -- Floating minimize/restore.
-local function tmux_popup(ctx, window, label, command)
+local function tmux_popup(ctx, window, label, command, size)
+	size = size or 0.8
 	return assert(rex.session.new_layer({
 		session_id = ctx.session_id,
 		window_id = window.window_id,
-		bounds = { 0.1, 0.1, 0.8, 0.8 },
+		bounds = { (1 - size) / 2, (1 - size) / 2, size, size },
 		focus = true,
 		layout = rex.layout.block({
 			flavor = "com.superlogical.terminal.shell",
@@ -117,6 +128,18 @@ rex.action({
 			layer_id = args.layer_id,
 			state = "normal",
 			focus = true,
+		}))
+	end,
+})
+
+rex.action({
+	name = "tmux_close_float",
+	title = "Close Floating Pane",
+	args = { layer_id = "string" },
+	run = function(ctx, args)
+		return assert(rex.call("session.close_layer", {
+			session_id = ctx.session_id,
+			layer_id = args.layer_id,
 		}))
 	end,
 })
@@ -164,10 +187,18 @@ rex.action({
 			"-c",
 			[=[
 set -e
+# ctrl-d closes the highlighted pane and drops its row from this file;
+# the picker closes once no rows are left.
+export REX_RESTORE_SESSION=$1 REX_RESTORE_ROWS=$(mktemp)
+trap 'rm -f "$REX_RESTORE_ROWS" "$REX_RESTORE_ROWS.new"' EXIT
+printf '%s\n' "$2" > "$REX_RESTORE_ROWS"
 # Ignore global fzf customizations so this picker stays self-contained.
-if selected=$(printf '%s\n' "$2" | FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE=/dev/null \
+if selected=$(FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE=/dev/null SHELL=/bin/bash \
   fzf --no-multi --delimiter=$'\t' --with-nth=2.. --layout=reverse \
-    --prompt='Restore pane > ' --header='Enter: restore | Esc: cancel'); then
+    --prompt='Restore pane > ' --header='Enter: restore | ctrl-d: close | Esc: cancel' \
+    --bind 'ctrl-d:execute-silent(rex do -s "$REX_RESTORE_SESSION" tmux_close_float layer_id={1} >/dev/null; grep -vF -- {1} "$REX_RESTORE_ROWS" > "$REX_RESTORE_ROWS.new"; mv "$REX_RESTORE_ROWS.new" "$REX_RESTORE_ROWS")+reload(cat "$REX_RESTORE_ROWS")' \
+    --bind 'load:transform([ -s "$REX_RESTORE_ROWS" ] || echo abort)' \
+    < "$REX_RESTORE_ROWS"); then
   rex do -s "$1" tmux_restore_float layer_id="${selected%%$'\t'*}"
 else
   status=$?
@@ -182,14 +213,16 @@ fi
 })
 rex.bind("ctrl+;>m", "tmux_minimize_restore")
 
-rex.action({
-	name = "btop_popup",
-	title = "btop",
-	run = function(ctx)
-		return tmux_popup(ctx, tmux_window(ctx), "btop", { "btop" })
-	end,
-})
-rex.bind("ctrl+;>b", "btop_popup")
+for key, program in pairs({ b = "btop", d = "lazydocker" }) do
+	rex.action({
+		name = program .. "_popup",
+		title = program,
+		run = function(ctx)
+			return tmux_popup(ctx, tmux_window(ctx), program, { program }, 0.85)
+		end,
+	})
+	rex.bind("ctrl+;>" .. key, program .. "_popup")
+end
 
 -- URLs from the focused pane’s scrollback, in a floating fuzzy picker.
 require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
