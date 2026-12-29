@@ -10,7 +10,8 @@ rex.bind("ctrl+;>[", "pane.copy_mode.enter")
 rex.bind("ctrl+;>shift+j", "session.next")
 rex.bind("ctrl+;>shift+k", "session.previous")
 rex.bind("ctrl+;>shift+s", "session.switch")
-rex.bind("ctrl+;>r", "client.config.reload")
+rex.bind("ctrl+;>r", "session.rename")
+rex.bind("ctrl+;>shift+r", "client.config.reload")
 
 rex.bind("ctrl+;>,", "pane.resize", { amount = 20, direction = "left" })
 rex.bind("ctrl+;>.", "pane.resize", { amount = 20, direction = "right" })
@@ -181,8 +182,17 @@ fi
 })
 rex.bind("ctrl+;>m", "tmux_minimize_restore")
 
+rex.action({
+	name = "btop_popup",
+	title = "btop",
+	run = function(ctx)
+		return tmux_popup(ctx, tmux_window(ctx), "btop", { "btop" })
+	end,
+})
+rex.bind("ctrl+;>b", "btop_popup")
+
 -- URLs from the focused pane’s scrollback, in a floating fuzzy picker.
 require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
 
--- Rexessions: local sessions with fuzzy search and terminal previews.
-dofile(os.getenv("HOME") .. "/projects/rexessions/init.lua").setup({ key = "ctrl+;>o" })
+-- Rexessions: sessions on this Mac and on reachable hosts, with previews.
+dofile(os.getenv("HOME") .. "/.config/rex/plugins/rexessions/init.lua").setup({ key = "ctrl+;>g" })

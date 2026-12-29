@@ -5,7 +5,7 @@ Source of truth: [`init.lua`](init.lua). Based on
 trimmed down. Rex's built-in shortcuts stay unless overridden here.
 
 Check and reload with `rex config check` and `rex config reload` (or
-`Ctrl+;` then `r`). `rex keymap` lists the loaded bindings.
+`Ctrl+;` then `Shift+R`). `rex keymap` lists the loaded bindings.
 
 ## Prefix: Ctrl+;
 
@@ -20,13 +20,15 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `,` / `.` | Resize left / right by 20 |
 | `-` / `=` | Resize down / up by 7 |
 | `p` | New floating pane |
+| `b` | btop in a floating pane (80% × 80%); `q` closes it |
 | `m` | Minimize the focused floating pane, or restore one (fzf picker if several) |
 | `[` | Copy mode (vim motions, `v` select, `y` copy, `q` quit) |
 | `u` | URL picker for the focused pane's scrollback ([rex-fzf-url](https://github.com/devert/rex-fzf-url)) |
-| `o` | Session picker with previews ([rexessions](https://github.com/omerxx/rexessions), in `~/projects/rexessions`) |
+| `g` | Session picker with previews, including sessions on reachable hosts as `name (Host)` (`plugins/rexessions`, forked from [rexessions](https://github.com/omerxx/rexessions)) |
 | `Shift+J` / `Shift+K` | Next / previous session |
 | `Shift+S` | Built-in session switcher |
-| `r` | Reload configuration |
+| `r` | Rename session |
+| `Shift+R` | Reload configuration |
 
 ## Without prefix
 
