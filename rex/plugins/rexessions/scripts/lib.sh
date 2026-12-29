@@ -6,7 +6,9 @@ export REXESSIONS_REX="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
 export REXESSIONS_ORIGIN_SESSION="$origin_session"
 export REXESSIONS_ORIGIN_BLOCK="$origin_block"
 export REXESSIONS_POPUP_BLOCK="${REX_BLOCK:-}"
-# Start from the local server, not a shell's inherited remote default.
+# Rex starts the popup with REX_SERVER set to this Mac's socket; anything else
+# is asked for, rather than a shell's inherited remote default.
+inherited_server=${REX_SERVER:-}
 unset REX_SERVER REX_CLIENT
 rex=("$REXESSIONS_REX" --autostart=false --timeout=3s)
 
@@ -30,13 +32,22 @@ command -v "$REXESSIONS_REX" >/dev/null 2>&1 || fail "rex not found"
 command -v fzf >/dev/null 2>&1 || fail "fzf not found in the login shell PATH"
 command -v jq >/dev/null 2>&1 || fail "jq not found in the login shell PATH"
 
-identity=$("${rex[@]}" whoami --json 2>&1) || fail "$identity"
-REXESSIONS_SERVER=$(jq -er '.endpoint | select(startswith("unix://"))' <<< "$identity") ||
-    fail "could not resolve the local Rex socket"
+if [[ $inherited_server == unix://* ]]; then
+    REXESSIONS_SERVER=$inherited_server
+else
+    identity=$("${rex[@]}" whoami --json 2>&1) || fail "$identity"
+    REXESSIONS_SERVER=$(jq -er '.endpoint | select(startswith("unix://"))' <<< "$identity") ||
+        fail "could not resolve the local Rex socket"
+fi
 export REXESSIONS_SERVER
 rex+=(-S "$REXESSIONS_SERVER")
 
-hosts=$("${rex[@]}" hosts --json 2>/dev/null | jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))')
+# known_host HOST: whether HOST is in rex hosts. Asked only after a pick, so
+# the list never waits for it.
+known_host() {
+    "${rex[@]}" hosts --json 2>/dev/null |
+        jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))' | grep -qxF -- "$1"
+}
 
 # remote_client HOST: print this Rex app's client ID on HOST. The app
 # connects to each host separately, with another client ID there, so find it

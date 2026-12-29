@@ -150,6 +150,29 @@ function M.setup(opts)
     return layer
   end
 
+  -- This Mac's rows for picker.sh, so fzf can show them before asking Rex
+  -- for anything; nil if the list fails, and rows.sh lists them instead.
+  local function local_rows()
+    local list = rex.call("session.list", {})
+    if type(list) ~= "table" or type(list.sessions) ~= "table" then return nil end
+    local sessions = {}
+    for _, session in ipairs(list.sessions) do
+      if type(session.session_id) == "string" then
+        local name = session.label or session.session_id
+        sessions[#sessions + 1] = { id = session.session_id, name = name, key = name:lower() }
+      end
+    end
+    table.sort(sessions, function(a, b)
+      if a.key ~= b.key then return a.key < b.key end
+      return a.id < b.id
+    end)
+    local rows = {}
+    for _, session in ipairs(sessions) do
+      rows[#rows + 1] = "\t" .. session.id .. "\t" .. session.name:gsub("[%c\127]", " ")
+    end
+    return table.concat(rows, "\n")
+  end
+
   rex.action{
     name = "rexessions",
     title = "Rexessions: Switch Session",
@@ -158,7 +181,7 @@ function M.setup(opts)
     args = { client_id = "string?" },
     run = function(ctx, args)
       return popup(ctx, args, "rexessions", "picker.sh",
-        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))) })
+        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))), local_rows() })
     end,
   }
 

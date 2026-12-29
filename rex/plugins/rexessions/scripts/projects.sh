@@ -30,7 +30,7 @@ rest=${selection#*$'\t'}
 dir=${rest%%$'\t'*}
 rest=${rest#*$'\t'}
 name=${rest%%$'\t'*}
-[[ -z $host ]] || grep -qxF -- "$host" <<< "$hosts" || fail "the selection is not a host from this list"
+[[ -z $host ]] || known_host "$host" || fail "the selection is not a host from this list"
 if [[ -z $host ]]; then
     target=("${rex[@]}")
 else

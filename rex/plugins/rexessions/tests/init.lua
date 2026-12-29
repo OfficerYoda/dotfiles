@@ -24,6 +24,12 @@ local function reset()
     bind = function(key, name) binding = { key, name } end,
     layout = { block = function(b) return { block = b } end },
     call = function(method, args)
+      if method == "session.list" then
+        return { sessions = {
+          { session_id = "session:b", label = "beta" }, { session_id = "session:a", label = "Alpha\tx" },
+          { session_id = "session:c" },
+        } }
+      end
       check(method == "client.inspect", "only inspect the intended client")
       return { client = { info = { kind = args.client_id == "client:cli" and "cli" or "app" } } }
     end,
@@ -63,6 +69,7 @@ local cmd = request.layout.block.options.command
 check(cmd[1] == "/bin/bash" and cmd[2] == root .. "/scripts/picker.sh", "argv, not a shell string")
 check(cmd[3] == ctx.client_id and cmd[4] == ctx.session_id and cmd[5] == ctx.block_id, "preserve origin")
 check(cmd[6] == "55", "preview ratio")
+check(cmd[7] == "\tsession:a\tAlpha x\n\tsession:b\tbeta\n\tsession:c\tsession:c", "local rows, sorted and cleaned")
 check(layer.block_ids[1] == "block:popup1", "return created IDs")
 
 ctx.block_id = "block:popup1"

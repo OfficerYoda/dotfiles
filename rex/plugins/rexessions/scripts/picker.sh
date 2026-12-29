@@ -6,15 +6,13 @@ client=${1:?client ID required}
 origin_session=${2:?session ID required}
 origin_block=${3:?source block ID required}
 preview_size=${4:-55}
+# This Mac's rows from init.lua; without them rows.sh lists them too.
+local_rows=${5-}
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 . "$script_dir/lib.sh"
 [[ $preview_size =~ ^[0-9]+$ ]] && ((preview_size > 0 && preview_size < 100)) ||
     fail "preview size must be between 1 and 99"
-
-sessions=$("${rex[@]}" ls --json 2>&1) || fail "$sessions"
-jq -e --arg id "$origin_session" 'any(.sessions[]; .session_id == $id)' <<< "$sessions" >/dev/null ||
-    fail "the original session is no longer on this server"
 
 # %q quotes the installed paths, including spaces and apostrophes, for Bash.
 printf -v preview_command '%q ' /bin/bash "$script_dir/preview.sh"
@@ -31,7 +29,12 @@ selection=$(FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= SHELL=/bin/bash fzf \
         --bind='ctrl-/:toggle-preview,ctrl-u:preview-half-page-up' \
         --bind="ctrl-d:execute-silent($delete_command {1} {2})+reload($rows_command)" \
         --bind="ctrl-r:execute($rename_command {1} {2} {3})+reload($rows_command)" \
-        < <(/bin/bash "$script_dir/rows.sh"))
+        < <(if [[ -n $local_rows ]]; then
+                printf '%s\n' "$local_rows"
+                REXESSIONS_REMOTE_ONLY=1 /bin/bash "$script_dir/rows.sh"
+            else
+                /bin/bash "$script_dir/rows.sh"
+            fi))
 status=$?
 case $status in
     0) ;;
@@ -45,15 +48,14 @@ rest=${selection#*$'\t'}
 target=${rest%%$'\t'*}
 
 if [[ -z $host ]]; then
-    jq -e --arg id "$target" 'any(.sessions[]; .session_id == $id)' <<< "$sessions" >/dev/null ||
-        fail "the selection is not a session ID from this list"
+    [[ $target == session:* ]] || fail "the selection is not a session ID from this list"
     # Recheck after the user has spent time in the picker.
     result=$("${rex[@]}" session inspect "$target" --json 2>&1) || fail "$result"
     show "" "$target"
     exit 0
 fi
 
-grep -qxF -- "$host" <<< "$hosts" || fail "the selection is not a host from this list"
+known_host "$host" || fail "the selection is not a host from this list"
 [[ $target == new || $target == session:* ]] || fail "the selection is not a session ID from this list"
 remote=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$host")
 

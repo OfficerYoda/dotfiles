@@ -28,7 +28,9 @@ host_rows() { # HOST
     printf '%s\n' "$rows"
 }
 
-"${rex[@]}" -S "$REXESSIONS_SERVER" ls --json 2>/dev/null | session_rows "" ""
+# REXESSIONS_REMOTE_ONLY: picker.sh already printed this Mac's rows.
+[[ -n ${REXESSIONS_REMOTE_ONLY:-} ]] ||
+    "${rex[@]}" -S "$REXESSIONS_SERVER" ls --json 2>/dev/null | session_rows "" ""
 while IFS= read -r host; do
     [[ -n $host ]] && host_rows "$host" &
 done < <("${rex[@]}" -S "$REXESSIONS_SERVER" hosts --json 2>/dev/null |

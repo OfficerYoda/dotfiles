@@ -7,6 +7,7 @@ rex.bind("ctrl+;>z", "pane.zoom")
 rex.bind("ctrl+;>v", "pane.split.right")
 rex.bind("ctrl+;>s", "pane.split.down")
 rex.bind("ctrl+;>e", "pane.split.auto")
+rex.unbind("cmd+enter")
 rex.bind("ctrl+;>p", "pane.new_floating")
 rex.bind("ctrl+;>[", "pane.copy_mode.enter")
 rex.bind("ctrl+;>shift+j", "session.next")
@@ -17,8 +18,8 @@ rex.bind("ctrl+;>shift+r", "client.config.reload")
 
 rex.bind("ctrl+;>,", "pane.resize", { amount = 20, direction = "left" })
 rex.bind("ctrl+;>.", "pane.resize", { amount = 20, direction = "right" })
-rex.bind("ctrl+;>-", "pane.resize", { amount = 7, direction = "down" })
-rex.bind("ctrl+;>=", "pane.resize", { amount = 7, direction = "up" })
+rex.bind("ctrl+;>-", "pane.resize", { amount = 15, direction = "down" })
+rex.bind("ctrl+;>=", "pane.resize", { amount = 15, direction = "up" })
 
 rex.bind("ctrl+'", "com.superlogical.terminal.clear")
 

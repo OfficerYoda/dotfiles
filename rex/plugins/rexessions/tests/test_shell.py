@@ -41,8 +41,6 @@ elif args[0] == "ls" and remote == "Remote":
 elif args[0] == "ls" and remote == "Empty":
     print(json.dumps({"sessions": []}))
 elif args[0] == "ls":
-    if case == "list-error":
-        sys.exit("server unavailable")
     print(json.dumps({"sessions": sessions}))
 elif args[:2] == ["client", "ls"]:
     if remote:
@@ -62,6 +60,8 @@ elif args[:2] == ["session", "inspect"]:
     sid = args[2]
     if case == "stale" and sid == "session:target":
         sys.exit("session no longer exists")
+    if not any(s["session_id"] == sid for s in sessions):
+        sys.exit("session not found")
     source = sid == "session:source"
     blocks = [
         {"block_id": "block:source" if source else "block:target", "creator_name": "com.superlogical.terminal"},
@@ -168,12 +168,13 @@ class ShellTests(unittest.TestCase):
                         TEST_PREVIEW=str(self.dir / "preview"))
         self.addCleanup(self.tmp.cleanup)
 
-    def run_picker(self, case="", choice="session:target", host=""):
+    def run_picker(self, case="", choice="session:target", host="", local_rows=None, env=None):
         self.env.update(TEST_CASE=case, TEST_CHOICE=choice, TEST_HOST=host)
+        extra = [] if local_rows is None else [local_rows]
         return subprocess.run(
             ["/bin/bash", str(self.dir / "scripts/picker.sh"),
-             "client:original", "session:source", "block:source", "55"],
-            env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+             "client:original", "session:source", "block:source", "55"] + extra,
+            env=dict(self.env, **(env or {})), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
 
     def make_projects(self):
         home, remote = self.dir / "home", self.dir / "remote home"
@@ -314,6 +315,19 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(renames[1][renames[1].index("-S") + 1], "Remote")
         self.assertEqual(renames[1][-2:], ["session:remote", "far 2"])
 
+    def test_picker_shows_rows_from_init_lua_without_asking_the_local_server(self):
+        local = "\tsession:target\tFrom Lua\n\tsession:source\tSource"
+        result = self.run_picker(local_rows=local, env={"REX_SERVER": "unix:///tmp/popup.sock"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
+        self.assertEqual(rows[:2], local.split("\n"))
+        self.assertIn("Remote\tsession:remote\tFar (Remote)", rows)
+        self.assertEqual(sum(row.startswith("\t") for row in rows), 2)
+        calls = self.calls()
+        self.assertFalse(any("whoami" in c for c in calls))
+        self.assertFalse(any("ls" in c and "unix:///tmp/popup.sock" in c for c in calls))
+        self.assertIn("session_id=session:target", self.switched()[0])
+
     def test_picker_binds_ctrl_r_to_rename(self):
         self.assertEqual(self.run_picker().returncode, 0)
         args = json.loads((self.dir / "fzf.json").read_text())["args"]
@@ -370,10 +384,9 @@ class ShellTests(unittest.TestCase):
                 self.assertIn("focus", self.calls()[-1])
 
     def test_failures_are_visible_and_restore_focus(self):
-        for case, message in (("list-error", "server unavailable"),
-                              ("stale", "no longer exists"),
+        for case, message in (("stale", "no longer exists"),
                               ("fzf-error", "fzf exited"),
-                              ("invalid", "not a session ID"),
+                              ("invalid", "not found"),
                               ("denied", "Remote Control")):
             with self.subTest(case=case):
                 (self.dir / "calls").write_text("")

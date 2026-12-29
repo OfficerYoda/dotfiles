@@ -1,5 +1,5 @@
 # Enable vi key bindings in the command line
-fish_vi_key_bindings
+set -g fish_key_bindings fish_vi_key_bindings
 
 # Disable the greeting message
 set -g fish_greeting
@@ -19,38 +19,51 @@ set -x OMARCHY_PATH /usr/share/omarchy
 
 # Use 'status is-interactive' to check if the shell is interactive.
 if status is-interactive
-    # Enables fzf keygindings:
-    # CTRL+R: fzf on files : Pastes the selected file/directory path onto the comman line.
-    # CTRL+T: fzf on history : Fuzzy searches the command history and pastes the selected command.
-    # ALT+C : fzf on directories :  Fuzzy searches directories and executes cd to the selection.
-    #fzf_key_bindings
-    if command -v fzf >/dev/null
-        fzf --fish | source
+    set -l _fish_cache "$HOME/.cache/fish"
+    if set -q XDG_CACHE_HOME
+        set _fish_cache "$XDG_CACHE_HOME/fish"
     end
 
-    # Mise (formerly asdf) initialization
-    if command -v mise >/dev/null
+    # Enables fzf keybindings:
+    # CTRL+R: fzf on history : Fuzzy searches the command history and pastes the selected command.
+    # CTRL+T: fzf on files : Pastes the selected file/directory path onto the command line.
+    # ALT+C : fzf on directories : Fuzzy searches directories and executes cd to the selection.
+    if set -l _bin (command -v fzf)
+        set -l _cache "$_fish_cache/fzf.fish"
+        if not test -f "$_cache"; or test "$_bin" -nt "$_cache"
+            mkdir -p "$_fish_cache"
+            $_bin --fish >"$_cache"
+        end
+        source "$_cache"
+        set -x FZF_DEFAULT_OPTS "--preview 'bat --style=numbers --color=always {}'"
+    end
+
+    # Mise (formerly asdf) initialization (skip if already activated via vendor conf.d)
+    if not functions -q mise; and command -v mise >/dev/null
         mise activate fish | source
     end
 
     # Starship initialization
-    if command -v starship >/dev/null
-        starship init fish | source
+    if set -l _bin (command -v starship)
+        set -l _cache "$_fish_cache/starship.fish"
+        if not test -f "$_cache"; or test "$_bin" -nt "$_cache"
+            mkdir -p "$_fish_cache"
+            $_bin init fish --print-full-init >"$_cache"
+        end
+        source "$_cache"
+        # starship.toml doesn't define right_format; skip spawning `starship prompt --right`
+        function fish_right_prompt
+        end
     end
 
     # Zoxide initialization
-    if command -v zoxide >/dev/null
-        # Fish uses a function (fish_add_path) to ensure paths are not duplicated
-        zoxide init fish | source
-    end
-
-    # FZF completion and key-bindings
-    # Fish ships with fzf completions and bindings that are usually
-    # sourced automatically, but we ensure the path is set.
-    # Note: Fish's fzf keybindings are generally better integrated.
-    if command -v fzf >/dev/null
-        # Set FZF environment variable (optional, for specific themes/behavior)
-        set -x FZF_DEFAULT_OPTS "--preview 'bat --style=numbers --color=always {}'"
+    if set -l _bin (command -v zoxide)
+        set -l _cache "$_fish_cache/zoxide.fish"
+        if not test -f "$_cache"; or test "$_bin" -nt "$_cache"
+            mkdir -p "$_fish_cache"
+            $_bin init fish >"$_cache"
+        end
+        source "$_cache"
     end
 
     # Start tmux for local shells only, if not already inside tmux
@@ -147,4 +160,6 @@ set --export BUN_INSTALL "$HOME/.bun"
 set --export PATH $BUN_INSTALL/bin $PATH
 
 # opencode
-fish_add_path /home/officeryoda/.opencode/bin
+if test -d "$HOME/.opencode/bin"
+    fish_add_path "$HOME/.opencode/bin"
+end
