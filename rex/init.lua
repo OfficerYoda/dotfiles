@@ -57,7 +57,7 @@ end
 
 -- tmux-style focus: moving back the way you came returns to the pane you left.
 -- In these fzf pickers the key goes to fzf instead, to move through the list.
-local pickers = { ["Restore minimized pane"] = true, rexessions = true }
+local pickers = { ["Restore minimized pane"] = true, rexessions = true, ["rexessions-projects"] = true }
 local came_from = {}
 local opposite = { left = "right", right = "left", up = "down", down = "up" }
 rex.action({
@@ -270,5 +270,30 @@ end
 -- URLs from the focused pane’s scrollback, in a floating fuzzy picker.
 require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
 
--- Rexessions: sessions on this Mac and on reachable hosts, with previews.
-dofile(os.getenv("HOME") .. "/.config/rex/plugins/rexessions/init.lua").setup({ key = "ctrl+;>g" })
+-- Rexessions: sessions on this Mac and on reachable hosts, with previews (g),
+-- and new sessions in project folders, listed over ssh on other hosts (f).
+-- Hosts without their own paths use the default ones.
+dofile(os.getenv("HOME") .. "/.config/rex/plugins/rexessions/init.lua").setup({
+	key = "ctrl+;>g",
+	projects = {
+		key = "ctrl+;>f",
+		-- self = true lists the folder itself.
+		-- depth = N lists the folders up to N levels below it (fd's --max-depth):
+		-- 1 = only direct subfolders, 2 = direct subfolders and their subfolders.
+		paths = {
+			{ path = "~/.config", self = true, depth = 1 },
+			{ path = "~/dev", depth = 2 },
+			{ path = "~", depth = 1 },
+			{ path = "~/Documents", depth = 2 },
+		},
+		hosts = {
+			Chimaera = {
+				paths = {
+					{ path = "~", self = true },
+					{ path = "/opt/services", self = true, depth = 1 },
+					{ path = "/mnt/media", self = true, depth = 4 },
+				},
+			},
+		},
+	},
+})

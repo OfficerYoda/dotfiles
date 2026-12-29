@@ -7,9 +7,63 @@ local function fail(message)
   error("rexessions: " .. tostring(message), 0)
 end
 
+-- The folders the project picker lists, as in _tmux-project-opener.fish.
+-- self lists the folder itself; depth = N lists the folders up to N levels below it.
+local default_paths = {
+  { path = "~/.config", self = true, depth = 1 },
+  { path = "~/dev", depth = 2 },
+  { path = "~", depth = 1 },
+  { path = "~/Documents", depth = 2 },
+}
+
+-- Encode the projects option as tab-separated lines for project-rows.sh:
+--   paths HOST SELF MIN MAX PATH   (HOST "*" is the default, also this Mac)
+--   ssh HOST TARGET
+local function project_spec(projects)
+  if type(projects) ~= "table" then fail("projects must be a table or false") end
+  for name in pairs(projects) do
+    if name ~= "key" and name ~= "paths" and name ~= "hosts" then fail("unknown projects option: " .. name) end
+  end
+  if projects.key ~= nil and projects.key ~= false and (type(projects.key) ~= "string" or projects.key == "") then
+    fail("projects.key must be a nonempty string or false")
+  end
+  local lines = {}
+  local function text(value, what)
+    if type(value) ~= "string" or value == "" or value:find("[\t\n]") then
+      fail(what .. " must be a nonempty string without tabs or newlines")
+    end
+    return value
+  end
+  local function add_paths(host, paths)
+    if type(paths) ~= "table" then fail("projects paths must be a list") end
+    for _, entry in ipairs(paths) do
+      if type(entry) ~= "table" then fail("each projects path must be a table") end
+      local min, max = 0, 0
+      if entry.depth ~= nil then
+        if type(entry.depth) ~= "number" or entry.depth < 1 or entry.depth % 1 ~= 0 then
+          fail("depth must be a whole number of at least 1")
+        end
+        min, max = 1, entry.depth
+      elseif not entry.self then
+        fail("a projects path needs self = true, depth, or both")
+      end
+      lines[#lines + 1] = table.concat({ "paths", host, entry.self and "1" or "0",
+        tostring(min), tostring(max), text(entry.path, "path") }, "\t")
+    end
+  end
+  add_paths("*", projects.paths or default_paths)
+  for host, opts in pairs(projects.hosts or {}) do
+    text(host, "host name")
+    if type(opts) ~= "table" then fail("projects.hosts." .. host .. " must be a table") end
+    if opts.paths then add_paths(host, opts.paths) end
+    if opts.ssh then lines[#lines + 1] = table.concat({ "ssh", host, text(opts.ssh, "ssh") }, "\t") end
+  end
+  return table.concat(lines, "\n")
+end
+
 function M.setup(opts)
   opts = opts or {}
-  local defaults = { key = "ctrl+;>g", width = 0.8, height = 0.75, preview = 0.55 }
+  local defaults = { key = "ctrl+;>g", width = 0.8, height = 0.75, preview = 0.55, projects = false }
   for name in pairs(opts) do
     if defaults[name] == nil then fail("unknown option: " .. name) end
   end
@@ -32,6 +86,70 @@ function M.setup(opts)
   end
 
   local popups = {}
+  -- Open SCRIPT in a floating terminal labeled LABEL, or focus the one this
+  -- client already has open in the window.
+  local function popup(ctx, args, label, script, extra)
+    local client_id = (args and args.client_id) or ctx.client_id
+    if not ctx.session_id or not client_id then
+      fail("open from a Rex session; CLI calls also need client_id=CLIENT and -s SESSION")
+    end
+    -- A CLI action receives the CLI connection ID, even when rex was given -C.
+    local client, client_err = rex.call("client.inspect", { client_id = client_id })
+    if not client then fail(client_err) end
+    if not client.client.info or client.client.info.kind ~= "app" then
+      fail("CLI launches need client_id=CLIENT with the Rex app ID from rex client ls")
+    end
+    local view, err = rex.session.view{ session_id = ctx.session_id }
+    if not view then fail(err) end
+
+    local window
+    for _, w in ipairs(view.windows or {}) do
+      if not ctx.block_id and w.window_id == view.active_window_id then window = w end
+      for _, layer in ipairs(w.layers or {}) do
+        for _, block in ipairs(layer.blocks or {}) do
+          if block.block_id == ctx.block_id then window = w end
+        end
+      end
+    end
+    if not window then fail("the source pane is no longer in a window") end
+    local origin = ctx.block_id or window.focused_block_id
+    if not origin then fail("no focused pane") end
+
+    local key = label .. "/" .. client_id .. "/" .. window.window_id
+    local previous = popups[key]
+    if previous then
+      for _, layer in ipairs(window.layers or {}) do
+        for _, block in ipairs(layer.blocks or {}) do
+          if block.block_id == previous.block_ids[1] then
+            local focused, focus_err = rex.session.focus_block{
+              session_id = ctx.session_id, block_id = block.block_id,
+            }
+            if not focused then fail(focus_err) end
+            return previous
+          end
+        end
+      end
+      popups[key] = nil
+    end
+
+    local command = { "/bin/bash", directory .. "/scripts/" .. script, client_id, ctx.session_id, origin }
+    for _, value in ipairs(extra) do command[#command + 1] = value end
+    local layer, layer_err = rex.session.new_layer{
+      session_id = ctx.session_id,
+      window_id = window.window_id,
+      bounds = { (1 - config.width) / 2, (1 - config.height) / 2, config.width, config.height },
+      focus = true,
+      layout = rex.layout.block{
+        flavor = terminal,
+        label = label,
+        options = { command = command, exit = { on_completion = true } },
+      },
+    }
+    if not layer then fail(layer_err) end
+    popups[key] = layer
+    return layer
+  end
+
   rex.action{
     name = "rexessions",
     title = "Rexessions: Switch Session",
@@ -39,72 +157,26 @@ function M.setup(opts)
     keywords = "session switch fuzzy fzf preview",
     args = { client_id = "string?" },
     run = function(ctx, args)
-      local client_id = (args and args.client_id) or ctx.client_id
-      if not ctx.session_id or not client_id then
-        fail("open from a Rex session; CLI calls also need client_id=CLIENT and -s SESSION")
-      end
-      -- A CLI action receives the CLI connection ID, even when rex was given -C.
-      local client, client_err = rex.call("client.inspect", { client_id = client_id })
-      if not client then fail(client_err) end
-      if not client.client.info or client.client.info.kind ~= "app" then
-        fail("CLI launches need client_id=CLIENT with the Rex app ID from rex client ls")
-      end
-      local view, err = rex.session.view{ session_id = ctx.session_id }
-      if not view then fail(err) end
-
-      local window
-      for _, w in ipairs(view.windows or {}) do
-        if not ctx.block_id and w.window_id == view.active_window_id then window = w end
-        for _, layer in ipairs(w.layers or {}) do
-          for _, block in ipairs(layer.blocks or {}) do
-            if block.block_id == ctx.block_id then window = w end
-          end
-        end
-      end
-      if not window then fail("the source pane is no longer in a window") end
-      local origin = ctx.block_id or window.focused_block_id
-      if not origin then fail("no focused pane") end
-
-      local key = client_id .. "/" .. window.window_id
-      local previous = popups[key]
-      if previous then
-        for _, layer in ipairs(window.layers or {}) do
-          for _, block in ipairs(layer.blocks or {}) do
-            if block.block_id == previous.block_ids[1] then
-              local focused, focus_err = rex.session.focus_block{
-                session_id = ctx.session_id, block_id = block.block_id,
-              }
-              if not focused then fail(focus_err) end
-              return previous
-            end
-          end
-        end
-        popups[key] = nil
-      end
-
-      local layer, layer_err = rex.session.new_layer{
-        session_id = ctx.session_id,
-        window_id = window.window_id,
-        bounds = { (1 - config.width) / 2, (1 - config.height) / 2, config.width, config.height },
-        focus = true,
-        layout = rex.layout.block{
-          flavor = terminal,
-          label = "rexessions",
-          options = {
-            command = {
-              "/bin/bash", directory .. "/scripts/picker.sh",
-              client_id, ctx.session_id, origin,
-              tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))),
-            },
-            exit = { on_completion = true },
-          },
-        },
-      }
-      if not layer then fail(layer_err) end
-      popups[key] = layer
-      return layer
+      return popup(ctx, args, "rexessions", "picker.sh",
+        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))) })
     end,
   }
+
+  local projects = config.projects
+  if projects then
+    local spec = project_spec(projects)
+    rex.action{
+      name = "rexessions_projects",
+      title = "Rexessions: New Session in Project",
+      description = "Fuzzy-find a folder on this Mac or a reachable host and open a new session there.",
+      keywords = "session new project folder directory fuzzy fzf",
+      args = { client_id = "string?" },
+      run = function(ctx, args)
+        return popup(ctx, args, "rexessions-projects", "projects.sh", { spec })
+      end,
+    }
+    if projects.key then rex.bind(projects.key, "rexessions_projects") end
+  end
   if config.key then rex.bind(config.key, "rexessions") end
 end
 

@@ -98,4 +98,31 @@ for _, opts in ipairs({
 }) do
   rejects(function() plugin.setup(opts) end, "rexessions:")
 end
+reset()
+local actions, binds = {}, {}
+rex.action = function(a) actions[a.name] = a end
+rex.bind = function(key, name) binds[name] = key end
+plugin.setup({ projects = { key = "ctrl+;>f", hosts = {
+  Chimaera = { ssh = "chim", paths = { { path = "/opt/services", self = true, depth = 1 } } },
+} } })
+check(binds.rexessions == "ctrl+;>g" and binds.rexessions_projects == "ctrl+;>f", "project binding")
+actions.rexessions_projects.run(ctx)
+local pcmd = created[1].layout.block.options.command
+check(pcmd[2] == root .. "/scripts/projects.sh" and pcmd[5] == ctx.block_id, "project picker argv")
+check(created[1].layout.block.label == "rexessions-projects", "project picker label")
+local spec = pcmd[6]
+check(spec:find("paths\t*\t1\t1\t1\t~/.config", 1, true) and spec:find("paths\t*\t0\t1\t2\t~/dev", 1, true),
+  "default paths")
+check(spec:find("paths\tChimaera\t1\t1\t1\t/opt/services", 1, true), "host paths")
+check(spec:find("ssh\tChimaera\tchim", 1, true), "ssh target")
+actions.rexessions.run(ctx)
+check(#created == 2, "each picker has its own popup")
+plugin.setup({ key = false, projects = { key = false } })
+for _, projects in ipairs({
+  { paths = { { path = "~" } } }, { paths = { { path = "~", depth = 0 } } }, { paths = { { path = "~", depth = { 1, 2 } } } },
+  { paths = { { path = "", self = true } } }, { other = 1 }, { key = "" }, "yes",
+}) do
+  rejects(function() plugin.setup({ projects = projects }) end, "rexessions:")
+end
+
 print("Lua: " .. checks .. " checks passed")

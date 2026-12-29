@@ -107,13 +107,33 @@ wanted = os.environ.get("TEST_CHOICE", "session:target")
 row = next(row for row in rows if row.split("\t")[1] == wanted
            and row.split("\t")[0] == os.environ.get("TEST_HOST", ""))
 # Exercise the quoted preview command through the same shell fzf uses.
-command = next(a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--preview="))
-command = command.replace("{1}", shlex.quote(row.split("\t")[0])).replace("{2}", shlex.quote(wanted))
-result = subprocess.run(["/bin/bash", "-c", command], capture_output=True, text=True)
-with open(os.environ["TEST_PREVIEW"], "w") as f:
-    f.write(result.stdout + result.stderr)
+command = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--preview=")), None)
+if command:
+    command = command.replace("{1}", shlex.quote(row.split("\t")[0])).replace("{2}", shlex.quote(wanted))
+    result = subprocess.run(["/bin/bash", "-c", command], capture_output=True, text=True)
+    with open(os.environ["TEST_PREVIEW"], "w") as f:
+        f.write(result.stdout + result.stderr)
 print(row)
 '''
+
+
+# ssh to "remote" runs the script locally with that machine's home; others are down.
+FAKE_SSH = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys
+with open(os.environ["TEST_LOG"], "a") as f:
+    f.write(json.dumps(["ssh", sys.argv[-3]]) + "\n")
+if sys.argv[-3] != "remote":
+    sys.exit(255)
+env = dict(os.environ, HOME=os.environ["TEST_REMOTE_HOME"])
+sys.exit(subprocess.run(["sh", "-s"], env=env).returncode)
+'''
+
+PROJECTS = "\n".join([
+    "paths\t*\t1\t1\t1\t~/.config",
+    "paths\t*\t0\t1\t2\t~/dev",
+    "paths\tRemote\t1\t0\t0\t~",
+    "paths\tRemote\t1\t1\t1\t/REMOTE_SERVICES",
+])
 
 
 class ShellTests(unittest.TestCase):
@@ -122,7 +142,7 @@ class ShellTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.bin = self.dir / "bin"
         self.bin.mkdir()
-        for name, content in (("rex", FAKE_REX), ("fzf", FAKE_FZF)):
+        for name, content in (("rex", FAKE_REX), ("fzf", FAKE_FZF), ("ssh", FAKE_SSH)):
             path = self.bin / name
             path.write_text(content)
             path.chmod(0o755)
@@ -142,6 +162,63 @@ class ShellTests(unittest.TestCase):
             ["/bin/bash", str(self.dir / "scripts/picker.sh"),
              "client:original", "session:source", "block:source", "55"],
             env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+
+    def make_projects(self):
+        home, remote = self.dir / "home", self.dir / "remote home"
+        for path in ("dev/app/src", "dev/.hidden", "dev/Source", ".config/fish", "Music"):
+            (home / path).mkdir(parents=True)
+        (remote / "notes").mkdir(parents=True)
+        services = self.dir / "services"
+        for path in ("caddy/conf", "My Service"):
+            (services / path).mkdir(parents=True)
+        self.env.update(HOME=str(home), TEST_REMOTE_HOME=str(remote))
+        return home, remote, PROJECTS.replace("/REMOTE_SERVICES", str(services)), services
+
+    def run_projects(self, spec, choice, host=""):
+        self.env.update(TEST_CASE="", TEST_CHOICE=choice, TEST_HOST=host)
+        return subprocess.run(
+            ["/bin/bash", str(self.dir / "scripts/projects.sh"),
+             "client:original", "session:source", "block:source", spec],
+            env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+
+    def test_project_rows(self):
+        home, remote, spec, services = self.make_projects()
+        result = self.run_projects(spec, str(home / "dev/app"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
+        self.assertIn("\t%s\tconfig\t~/.config" % (home / ".config"), rows)
+        self.assertIn("\t%s\tsrc\t~/dev/app/src" % (home / "dev/app/src"), rows)
+        self.assertIn("\t%s\tfish\t~/.config/fish" % (home / ".config/fish"), rows)
+        self.assertFalse(any(".hidden" in row or "Music" in row for row in rows))
+        self.assertIn("Remote\t%s\thome\t~ (Remote)" % remote, rows)
+        self.assertIn("Remote\t%s\tMy-Service\t%s (Remote)" % (services / "My Service", services / "My Service"), rows)
+        self.assertFalse(any(row.startswith("Remote\t") and "conf" in row.split("\t")[1] for row in rows))
+        self.assertFalse(any(row.startswith(("Empty\t", "Down\t")) for row in rows))
+
+    def test_project_opens_named_session_here(self):
+        home, _, spec, _ = self.make_projects()
+        self.assertEqual(self.run_projects(spec, str(home / "dev/app")).returncode, 0)
+        new = next(c for c in self.calls() if "new" in c)
+        self.assertEqual(new[new.index("-S") + 1], "unix:///tmp/test%20rex.sock")
+        self.assertEqual(new[new.index("new") + 1:], ["app", "-c", str(home / "dev/app"), "--json"])
+        self.assertIn("session_id=session:created", self.switched()[0])
+        self.assertIn("client:original", self.switched()[0])
+
+    def test_project_with_taken_name_gets_random_name(self):
+        home, _, spec, _ = self.make_projects()
+        self.assertEqual(self.run_projects(spec, str(home / "dev/Source")).returncode, 0)
+        new = next(c for c in self.calls() if "new" in c)
+        self.assertEqual(new[new.index("new") + 1:], ["-c", str(home / "dev/Source"), "--json"])
+
+    def test_project_on_remote_host(self):
+        _, remote, spec, _ = self.make_projects()
+        result = self.run_projects(spec, str(remote), host="Remote")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        new = next(c for c in self.calls() if "new" in c)
+        self.assertEqual(new[new.index("-S") + 1], "Remote")
+        self.assertEqual(new[new.index("new") + 1:], ["home", "-c", str(remote), "--json"])
+        switch = self.switched()[0]
+        self.assertEqual(switch[switch.index("-C") + 1], "client:Remote")
 
     def calls(self):
         return [json.loads(line) for line in (self.dir / "calls").read_text().splitlines()]

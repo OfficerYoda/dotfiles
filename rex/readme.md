@@ -27,6 +27,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `[` | Copy mode (vim motions, `v` select, `y` copy, `q` quit) |
 | `u` | URL picker for the focused pane's scrollback ([rex-fzf-url](https://github.com/devert/rex-fzf-url)) |
 | `g` | Session picker with previews, including sessions on reachable hosts as `name (Host)`; `Ctrl+D` in the picker ends the highlighted session (`plugins/rexessions`, forked from [rexessions](https://github.com/omerxx/rexessions)) |
+| `f` | Project picker: folders on this Mac and, over ssh, on reachable hosts; Enter opens a new session there, named after the folder. Paths per host are set in `init.lua` |
 | `Shift+J` / `Shift+K` | Next / previous session |
 | `Shift+S` | Built-in session switcher |
 | `r` | Rename session |

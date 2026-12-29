@@ -84,9 +84,42 @@ The action returns immediately; fzf runs in its own terminal rather than keeping
 a Lua action waiting. Closing that terminal ends the picker. On normal exit,
 the source pane regains server-side focus without switching the app back.
 
+## Project picker
+
+With the `projects` option, a second action, **Rexessions: New Session in
+Project**, lists folders on this Mac and on the hosts in `rex hosts`, like a
+tmux project opener. Enter creates a session in the folder, on its machine,
+and switches the app to it. The session is named after the folder, cleaned to
+letters, digits, `_` and `-` (`home` for the home directory); if that machine
+already has a session with the name, Rex picks a random one.
+
+```lua
+projects = {
+  key = "ctrl+;>f",      -- false: command palette only
+  paths = {              -- this Mac, and hosts without their own paths
+    { path = "~/.config", self = true, depth = 1 },
+    { path = "~/dev", depth = 2 },
+  },
+  hosts = {
+    Chimaera = {
+      ssh = "chimaera",  -- default: the host's label in lowercase
+      paths = { { path = "~", self = true }, { path = "/opt/services", self = true, depth = 1 } },
+    },
+  },
+},
+```
+
+`self = true` lists the folder itself; `depth = N` lists the folders up to
+N levels below it, as fd's `--max-depth`: 1 is only the direct subfolders. A leading `~` is the home
+directory of the machine the folder is on. Folders come from `fd -L --type d`,
+or `fdfind`, or `find` without hidden folders. Other hosts are listed over
+`ssh -o BatchMode=yes -o ConnectTimeout=3`, so they need key-based ssh access;
+hosts that don't answer are left out, and this Mac's folders never wait for
+them.
+
 ## Scope and limitations
 
-- No rename or directory discovery. Creating is limited to `home` on a host with no sessions.
+- No rename. Creating a session in a folder needs the project picker.
 - Preview is plain text, refreshed when selection changes, not a live terminal.
   It shows the newest 200 lines from the active window's focused terminal,
   falling back to another terminal in that window. The current session previews
