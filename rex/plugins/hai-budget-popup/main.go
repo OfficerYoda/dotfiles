@@ -241,7 +241,7 @@ func (m model) View() string {
 	if m.width == 0 {
 		return ""
 	}
-	width := min(72, m.width-10)
+	width := max(20, m.width-8)
 	var body string
 	switch {
 	case m.budget != nil:
@@ -271,7 +271,11 @@ func (m model) View() string {
 	if m.budget != nil && m.budget.PlanDisplay != "" {
 		heading += " " + dim.Render(m.budget.PlanDisplay)
 	}
-	card := box.Render(lipgloss.JoinVertical(lipgloss.Left, heading, "", body))
+	style := box
+	if m.height < 19 {
+		style = box.Padding(0, 3)
+	}
+	card := style.Render(lipgloss.JoinVertical(lipgloss.Left, heading, "", body))
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, card)
 }
 

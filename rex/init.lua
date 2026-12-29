@@ -269,15 +269,45 @@ for key, program in pairs({ b = "btop", d = "lazydocker" }) do
 	rex.bind("ctrl+;>" .. key, program .. "_popup")
 end
 
--- HAI budget: today's and this month's spend as two bars.
+-- HAI budget: today's and this month's spend as two bars, in a popup sized to
+-- fit them (84×22 cells). Bounds are fractions of the window, so the window's
+-- size in cells is worked out from a tiled pane's size and its share of it.
+local function window_cells(window)
+	for _, layer in ipairs(window.layers or {}) do
+		if layer.kind == "tiled" then
+			local nodes = { layer.layout }
+			while #nodes > 0 do
+				local node = table.remove(nodes)
+				if node.block_id then
+					local ok, size =
+						pcall(rex.block.call, "com.superlogical.terminal", "size", { block_id = node.block_id })
+					if ok and size.columns and node.rect[3] > 0 and node.rect[4] > 0 then
+						return size.columns / (node.rect[3] * layer.bounds[3]),
+							size.rows / (node.rect[4] * layer.bounds[4])
+					end
+				elseif node.split then
+					nodes[#nodes + 1] = node.split.before
+					nodes[#nodes + 1] = node.split.after
+				end
+			end
+		end
+	end
+end
+
 rex.action({
 	name = "hai_budget_popup",
 	title = "HAI Budget",
 	run = function(ctx)
-		return tmux_popup(ctx, tmux_window(ctx), "hai-budget", {
+		local window = tmux_window(ctx)
+		local width, height = 0.6, 0.6
+		local columns, rows = window_cells(window)
+		if columns then
+			width, height = math.min(1, 84 / columns), math.min(1, 20 / rows)
+		end
+		return tmux_popup(ctx, window, "hai-budget", {
 			"/bin/bash",
 			os.getenv("HOME") .. "/.config/rex/plugins/hai-budget-popup/run.sh",
-		}, 0.6, 0.6)
+		}, width, height)
 	end,
 })
 rex.bind("ctrl+;>a", "hai_budget_popup")
