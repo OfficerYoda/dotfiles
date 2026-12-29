@@ -270,6 +270,19 @@ for key, program in pairs({ b = "btop", d = "lazydocker" }) do
 	rex.bind("ctrl+;>" .. key, program .. "_popup")
 end
 
+-- Quick scripts from ~/.local/bin/quick-scripts, picked and run in a popup.
+rex.action({
+	name = "quick_scripts_popup",
+	title = "Quick Scripts",
+	run = function(ctx)
+		return tmux_popup(ctx, tmux_window(ctx), "quick-scripts", {
+			"fish",
+			os.getenv("HOME") .. "/.config/rex/scripts/quick-scripts.fish",
+		}, 0.55, 0.6)
+	end,
+})
+rex.bind("ctrl+;>q", "quick_scripts_popup")
+
 -- HAI budget: today's and this month's spend as two bars, in a popup sized to
 -- fit them (84×22 cells). Bounds are fractions of the window, so the window's
 -- size in cells is worked out from a tiled pane's size and its share of it.
@@ -331,7 +344,8 @@ dofile(os.getenv("HOME") .. "/.config/rex/plugins/rexessions/init.lua").setup({
 			{ path = "~/.config", self = true, depth = 1 },
 			{ path = "~/dev", depth = 2 },
 			{ path = "~", depth = 1 },
-			{ path = "~/Documents", depth = 2 },
+			{ path = "~/Documents", self = true, depth = 2 },
+			{ path = "~/.local/bin/quick-scripts", self = true, depth = 1 },
 		},
 		hosts = {
 			Chimaera = {

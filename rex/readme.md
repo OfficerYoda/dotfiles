@@ -25,6 +25,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `b` | btop in a floating pane (85% × 85%); `q` closes it |
 | `d` | lazydocker in a floating pane (85% × 85%); `q` closes it |
 | `a` | HAI budget: today's and this month's spend as two bars, refreshed every 30 s; any key closes it. Code in `plugins/hai-budget-popup` |
+| `q` | Quick scripts from `~/.local/bin/quick-scripts` in a floating pane: Tab selects several, Enter runs them there one after another, any key closes it afterwards |
 | `m` | Minimize the focused floating pane, or restore one (fzf picker if several; `Ctrl+D` in the picker closes the highlighted pane) |
 | `[` | Copy mode (vim motions, `v` select, `y` copy, `q` quit) |
 | `u` | URL picker for the focused pane's scrollback ([rex-fzf-url](https://github.com/devert/rex-fzf-url)) |
