@@ -17,6 +17,7 @@
 !lazygit/
 !omarchy/
 !xdg-desktop-portal/
+!rex/
 
 # Except these files
 !.gitignore
