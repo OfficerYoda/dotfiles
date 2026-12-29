@@ -243,11 +243,9 @@
     }
   },
   "plugins": [
-    "/Users/I767799/.config/skills/ponytail/.opencode/plugins/ponytail",
     "/Users/I767799/.config/opencode/plugins/rtk",
     "file:///opt/homebrew/opt/opencode-with-claude/libexec/lib/node_modules/opencode-with-claude/dist/index.js"
   ],
-  "skills": ["/Users/I767799/.config/skills/ponytail/skills"],
   "mcp": {
     "servers": {
       "forgejo-mcp": {
