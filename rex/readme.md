@@ -11,7 +11,8 @@ Check and reload with `rex config check` and `rex config reload` (or
 
 | After `Ctrl+;` | Action |
 | --- | --- |
-| `c` / `Ctrl+c` | New tab |
+| `c` / `Ctrl+c` / `t` | New tab |
+| `n` | New session |
 | `Ctrl+r` | Rename tab |
 | `1`–`9` | Go to that tab in the current session |
 | `v` / `s` | Split right / down |

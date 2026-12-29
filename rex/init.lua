@@ -1,6 +1,8 @@
 -- Prefix: ctrl+;
 rex.bind("ctrl+;>c", "client.tab.new")
 rex.bind("ctrl+;>ctrl+c", "client.tab.new")
+rex.bind("ctrl+;>t", "client.tab.new")
+rex.bind("ctrl+;>n", "session.new")
 rex.bind("ctrl+;>ctrl+r", "client.tab.rename")
 rex.bind("ctrl+;>z", "pane.zoom")
 rex.bind("ctrl+;>v", "pane.split.right")
