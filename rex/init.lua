@@ -147,12 +147,13 @@ rex.action({
 rex.bind("ctrl+;>x", "close_pane_or_tab")
 
 -- Floating minimize/restore.
-local function tmux_popup(ctx, window, label, command, size)
+local function tmux_popup(ctx, window, label, command, size, height)
 	size = size or 0.8
+	height = height or size
 	return assert(rex.session.new_layer({
 		session_id = ctx.session_id,
 		window_id = window.window_id,
-		bounds = { (1 - size) / 2, (1 - size) / 2, size, size },
+		bounds = { (1 - size) / 2, (1 - height) / 2, size, height },
 		focus = true,
 		layout = rex.layout.block({
 			flavor = "com.superlogical.terminal.shell",
@@ -267,6 +268,19 @@ for key, program in pairs({ b = "btop", d = "lazydocker" }) do
 	})
 	rex.bind("ctrl+;>" .. key, program .. "_popup")
 end
+
+-- HAI budget: today's and this month's spend as two bars.
+rex.action({
+	name = "hai_budget_popup",
+	title = "HAI Budget",
+	run = function(ctx)
+		return tmux_popup(ctx, tmux_window(ctx), "hai-budget", {
+			"/bin/bash",
+			os.getenv("HOME") .. "/.config/rex/plugins/hai-budget-popup/run.sh",
+		}, 0.6, 0.6)
+	end,
+})
+rex.bind("ctrl+;>a", "hai_budget_popup")
 
 -- URLs from the focused pane’s scrollback, in a floating fuzzy picker.
 require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
