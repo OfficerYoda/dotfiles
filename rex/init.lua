@@ -107,7 +107,12 @@ rex.action({
 				dir = path:gsub("(.)/$", "%1")
 			end
 		end
-		local name = dir == home and "home" or dir:match("([^/]+)$")
+		local name = dir == home and "home" or dir:match("([^/]+)$") or ""
+		-- Same cleanup as fish's _sanitize-tmux-name.
+		name = name:gsub("[^%w_-]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+		if name == "" then
+			name = nil
+		end
 		for _, session in ipairs((rex.call("session.list", {}) or {}).sessions or {}) do
 			if session.label == name then
 				name = nil

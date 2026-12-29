@@ -134,8 +134,8 @@ alias pip "uv pip"
 
 alias decompress "tar -xzf"
 
-bind \cf _tmux-project-opener
-bind \cg _tmux-session-switcher
+# bind \cf _tmux-project-opener
+# bind \cg _tmux-session-switcher
 
 # Created by `pipx` on 2025-12-25 03:06:32
 # Modified ym `OfficerYoda` on 2026-01-06 00:57:53
