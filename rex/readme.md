@@ -18,7 +18,6 @@ below have their own bindings.
 
 | After Ctrl+; | Action |
 | --- | --- |
-| **Ctrl+;** | Next tab, cycling through tabs. With two tabs, toggles between them; with one, stays there. Not last-used-tab history. |
 | `1`–`9` | Select the corresponding tab, numbered from 1. `9` means tab 9, not the last tab. |
 | `c` or `Ctrl+c` | New tab. Keep Ctrl held while pressing A then C, or release it before C. |
 | `Shift+H` | Previous adjacent tab, not last-used tab |
@@ -28,9 +27,7 @@ below have their own bindings.
 | `Shift+S` or `Shift+'` (`"` on US keyboards) | Built-in session switcher |
 | `Shift+R` | Reload configuration |
 
-Double Ctrl+; **no longer sends Ctrl+; to the terminal**. No replacement
-passthrough shortcut is configured. Use `Home` or the application's own
-alternative where appropriate.
+Ctrl+; Ctrl+; is unbound, and Rex's default `Ctrl+Tab` (next tab) is removed.
 
 ## Panes
 
@@ -105,7 +102,6 @@ No Neovim popup, capture file, or external clipboard provider is used.
 | `Ctrl+n` | Enter resize mode |
 | `Ctrl+s` | Enter the migrated scroll mode; **not** native copy mode |
 | `Ctrl+x` | Enter session mode |
-| `Ctrl+t` | Enter tab mode |
 | `Alt+r` | Enter migrated rename-tab mode; does not itself rename a tab |
 | `Ctrl+b` | Enter the migrated tmux mode |
 | `Ctrl+q` | Toggle Rex window full screen (from the WezTerm migration) |
@@ -128,7 +124,6 @@ In every migrated mode:
 - `Ctrl+a` enters `pane` unless already in `pane`. This is **not** the normal
   Ctrl+; prefix while an exclusive mode is active.
 - `Ctrl+n` enters `resize`, except that it exits all modes from `resize`.
-- `Ctrl+t` enters `tab`, except that it exits all modes from `tab`.
 - `Ctrl+s` enters `scroll`; from `scroll` it exits all modes, and from
   `entersearch` it enters `scroll`.
 - `Ctrl+x` enters `session`; from `session` it enters `scroll` instead.
@@ -148,7 +143,6 @@ Keys marked **return** run their action and then exit all modes via the custom
 | --- | --- |
 | `resize` | `h/j/k/l` or arrows resize left/down/up/right using Rex's default amount; `Ctrl+n` exits all modes. |
 | `pane` | `h/j/k/l` or arrows focus panes; `n` splits best fit; `d` splits down; `x` closes pane; `z` zooms. All **return**. |
-| `tab` | `h`, `k`, Left, Up select previous tab; `j`, `l`, Down, Right select next; `n` creates tab; `x` closes tab; `b` moves pane into a new tab; `1`–`9` select numbered tabs. All **return**. `Ctrl+t` exits all modes. |
 | `scroll` | `Ctrl+s` exits all modes. No actual scroll motions were migrated. |
 | `search` | `Ctrl+/` exits all modes. No actual search implementation was migrated. |
 | `entersearch` | Enter enters `search`; Escape or `Ctrl+s` enters `scroll`. No text-entry/search implementation. |
