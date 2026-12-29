@@ -189,12 +189,13 @@ func hex(s string) colorful.Color {
 	return c
 }
 
-// gradient is the colour at position t (0..1) along green → yellow → red.
+// gradient is the colour at position t (0..1) along green → yellow → orange
+// → red, mixed in OkLab.
 func gradient(t float64) colorful.Color {
 	t = math.Min(1, math.Max(0, t))
 	n := float64(len(stops) - 1)
 	i := int(math.Min(n-1, math.Floor(t*n)))
-	return stops[i].BlendLab(stops[i+1], t*n-float64(i)).Clamped()
+	return stops[i].BlendOkLab(stops[i+1], t*n-float64(i)).Clamped()
 }
 
 // bar draws a barHeight-row bar; the fill uses eighth blocks for a smooth edge.

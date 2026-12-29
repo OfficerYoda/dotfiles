@@ -8,6 +8,8 @@ origin_block=${3:?source block ID required}
 preview_size=${4:-55}
 # This Mac's rows from init.lua; without them rows.sh lists them too.
 local_rows=${5-}
+# Session names to leave out, one per line, on every machine.
+export REXESSIONS_HIDE=${6-}
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 . "$script_dir/lib.sh"

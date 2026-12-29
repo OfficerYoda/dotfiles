@@ -9,8 +9,10 @@ set -uo pipefail
 rex=("$REXESSIONS_REX" --autostart=false --timeout=3s)
 
 session_rows() { # HOST SUFFIX
-    jq -r --arg host "$1" --arg suffix "$2" '
-        .sessions | sort_by((.label // .session_id) | ascii_downcase) | .[] |
+    jq -r --arg host "$1" --arg suffix "$2" --arg hide "${REXESSIONS_HIDE:-}" '
+        ($hide | split("\n")) as $hidden |
+        .sessions | map(select((.label // .session_id) as $name | $hidden | index($name) | not)) |
+        sort_by((.label // .session_id) | ascii_downcase) | .[] |
         $host + "\t" + .session_id + "\t" +
         ((.label // .session_id) | gsub("[\u0000-\u001f\u007f]"; " ")) + $suffix
     '

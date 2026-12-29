@@ -147,6 +147,7 @@ alias pyright basedpyright
 alias pip "uv pip"
 
 alias decompress "tar -xzf"
+alias cdi zi
 
 # bind \cf _tmux-project-opener
 # bind \cg _tmux-session-switcher

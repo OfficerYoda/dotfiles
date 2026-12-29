@@ -321,6 +321,7 @@ require("plugins.rex-fzf-url").setup({ key = "ctrl+;>u" })
 -- Hosts without their own paths use the default ones.
 dofile(os.getenv("HOME") .. "/.config/rex/plugins/rexessions/init.lua").setup({
 	key = "ctrl+;>g",
+	hide = { "quick-terminal" },
 	projects = {
 		key = "ctrl+;>f",
 		-- self = true lists the folder itself.

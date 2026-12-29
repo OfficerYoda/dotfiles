@@ -63,7 +63,7 @@ end
 
 function M.setup(opts)
   opts = opts or {}
-  local defaults = { key = "ctrl+;>g", width = 0.8, height = 0.75, preview = 0.55, projects = false }
+  local defaults = { key = "ctrl+;>g", width = 0.8, height = 0.75, preview = 0.55, projects = false, hide = {} }
   for name in pairs(opts) do
     if defaults[name] == nil then fail("unknown option: " .. name) end
   end
@@ -80,6 +80,14 @@ function M.setup(opts)
   end
   if config.key ~= false and (type(config.key) ~= "string" or config.key == "") then
     fail("key must be a nonempty string or false")
+  end
+  if type(config.hide) ~= "table" then fail("hide must be a list of session names") end
+  local hidden = {}
+  for _, name in ipairs(config.hide) do
+    if type(name) ~= "string" or name == "" or name:find("[\t\n]") then
+      fail("hide must be a list of session names")
+    end
+    hidden[name] = true
   end
   if directory:sub(1, 1) ~= "/" then
     fail("load init.lua using an absolute path")
@@ -159,7 +167,9 @@ function M.setup(opts)
     for _, session in ipairs(list.sessions) do
       if type(session.session_id) == "string" then
         local name = session.label or session.session_id
-        sessions[#sessions + 1] = { id = session.session_id, name = name, key = name:lower() }
+        if not hidden[name] then
+          sessions[#sessions + 1] = { id = session.session_id, name = name, key = name:lower() }
+        end
       end
     end
     table.sort(sessions, function(a, b)
@@ -181,7 +191,8 @@ function M.setup(opts)
     args = { client_id = "string?" },
     run = function(ctx, args)
       return popup(ctx, args, "rexessions", "picker.sh",
-        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))), local_rows() })
+        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))), local_rows() or "",
+          table.concat(config.hide, "\n") })
     end,
   }
 

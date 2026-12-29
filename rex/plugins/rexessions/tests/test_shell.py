@@ -328,6 +328,24 @@ class ShellTests(unittest.TestCase):
         self.assertFalse(any("ls" in c and "unix:///tmp/popup.sock" in c for c in calls))
         self.assertIn("session_id=session:target", self.switched()[0])
 
+    def test_picker_hides_named_sessions_everywhere(self):
+        result = self.run_picker(local_rows="\tsession:target\tFrom Lua")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Remote\tsession:remote\tFar (Remote)", json.loads((self.dir / "fzf.json").read_text())["rows"])
+        self.env["TEST_CASE"] = ""
+        extra = ["\tsession:target\tFrom Lua", "Far\nnothing"]
+        subprocess.run(["/bin/bash", str(self.dir / "scripts/picker.sh"), "client:original", "session:source",
+                        "block:source", "55"] + extra, env=self.env, stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=10)
+        rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
+        self.assertFalse(any("Far" in row for row in rows))
+        env = dict(self.env, REXESSIONS_REX=str(self.bin / "rex"), REXESSIONS_SERVER="unix:///x",
+                   REXESSIONS_HIDE="Same name")
+        out = subprocess.run(["/bin/bash", str(self.dir / "scripts/rows.sh")], env=env,
+                             capture_output=True, text=True, timeout=10).stdout
+        self.assertNotIn("Same name", out)
+        self.assertIn("Far (Remote)", out)
+
     def test_picker_binds_ctrl_r_to_rename(self):
         self.assertEqual(self.run_picker().returncode, 0)
         args = json.loads((self.dir / "fzf.json").read_text())["args"]

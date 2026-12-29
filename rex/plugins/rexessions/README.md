@@ -78,6 +78,7 @@ dofile("/absolute/path/to/rexessions/init.lua").setup({
   width = 0.8,     -- fraction of the Rex window
   height = 0.75,
   preview = 0.55,  -- fraction of the popup used by the preview
+  hide = { "quick-terminal" }, -- session names left out, on every machine
 })
 ```
 

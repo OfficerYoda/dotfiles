@@ -106,6 +106,16 @@ for _, opts in ipairs({
   rejects(function() plugin.setup(opts) end, "rexessions:")
 end
 reset()
+plugin.setup({ hide = { "beta", "other" } })
+action.run(ctx)
+local hcmd = created[1].layout.block.options.command
+check(hcmd[7] == "\tsession:a\tAlpha x\n\tsession:c\tsession:c", "hidden sessions left out")
+check(hcmd[8] == "beta\nother", "hidden names passed on")
+for _, hide in ipairs({ "x", { "" }, { 1 }, { "a\tb" } }) do
+  rejects(function() plugin.setup({ hide = hide }) end, "hide must be")
+end
+
+reset()
 local actions, binds = {}, {}
 rex.action = function(a) actions[a.name] = a end
 rex.bind = function(key, name) binds[name] = key end
