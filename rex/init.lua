@@ -2,7 +2,6 @@
 rex.bind("ctrl+;>c", "client.tab.new")
 rex.bind("ctrl+;>ctrl+c", "client.tab.new")
 rex.bind("ctrl+;>t", "client.tab.new")
-rex.bind("ctrl+;>n", "session.new")
 rex.bind("ctrl+;>ctrl+r", "client.tab.rename")
 rex.bind("ctrl+;>z", "pane.zoom")
 rex.bind("ctrl+;>v", "pane.split.right")
@@ -89,6 +88,43 @@ rex.action({
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
 	rex.bind("ctrl+" .. key, "focus_back", { direction = dir, key = "ctrl+" .. key })
 end
+
+-- New session in the focused pane's folder, named after it ("home" for ~).
+-- A name another session already has is left to Rex's random names.
+rex.action({
+	name = "new_session_here",
+	title = "New Session in This Folder",
+	run = function(ctx)
+		local home = os.getenv("HOME")
+		local dir = home
+		local block = ctx.block_id or (ctx.session_id and tmux_window(ctx).focused_block_id)
+		local r = block and rex.block.call("com.superlogical.terminal", "pwd", { block_id = block })
+		if r and r.pwd then
+			local path = r.pwd:gsub("^file://[^/]*", ""):gsub("%%(%x%x)", function(h)
+				return string.char(tonumber(h, 16))
+			end)
+			if path ~= "" then
+				dir = path:gsub("(.)/$", "%1")
+			end
+		end
+		local name = dir == home and "home" or dir:match("([^/]+)$")
+		for _, session in ipairs((rex.call("session.list", {}) or {}).sessions or {}) do
+			if session.label == name then
+				name = nil
+				break
+			end
+		end
+		local created = assert(rex.call("session.create", {
+			label = name,
+			initial_windows = {
+				{ layout = rex.layout.block({ flavor = "com.superlogical.terminal.shell", options = { cwd = dir } }) },
+			},
+		}))
+		rex.client.queue("session.select", { session_id = created.session_id })
+	end,
+})
+rex.bind("ctrl+;>n", "new_session_here")
+rex.bind("cmd+n", "new_session_here")
 
 -- pane.close does nothing on a tab's last pane, so close the tab instead.
 rex.action({

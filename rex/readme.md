@@ -12,7 +12,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 | After `Ctrl+;` | Action |
 | --- | --- |
 | `c` / `Ctrl+c` / `t` | New tab |
-| `n` | New session |
+| `n` | New session in the focused pane's folder, named after it (`home` for `~`); a name that's taken gets Rex's random name. `Cmd+N` does the same. |
 | `Ctrl+r` | Rename tab |
 | `1`–`9` | Go to that tab in the current session |
 | `v` / `s` | Split right / down |
@@ -26,7 +26,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `m` | Minimize the focused floating pane, or restore one (fzf picker if several; `Ctrl+D` in the picker closes the highlighted pane) |
 | `[` | Copy mode (vim motions, `v` select, `y` copy, `q` quit) |
 | `u` | URL picker for the focused pane's scrollback ([rex-fzf-url](https://github.com/devert/rex-fzf-url)) |
-| `g` | Session picker with previews, including sessions on reachable hosts as `name (Host)` (`plugins/rexessions`, forked from [rexessions](https://github.com/omerxx/rexessions)) |
+| `g` | Session picker with previews, including sessions on reachable hosts as `name (Host)`; `Ctrl+D` in the picker ends the highlighted session (`plugins/rexessions`, forked from [rexessions](https://github.com/omerxx/rexessions)) |
 | `Shift+J` / `Shift+K` | Next / previous session |
 | `Shift+S` | Built-in session switcher |
 | `r` | Rename session |

@@ -62,7 +62,8 @@ action, `-C` alone does not replace the caller in `ctx.client_id`; the explicit
 | Enter | Switch the originating Rex app to the selection |
 | Escape / Ctrl+c | Cancel |
 | Ctrl+/ | Toggle preview |
-| Ctrl+u / Ctrl+d | Scroll the preview |
+| Ctrl+u | Scroll the preview up |
+| Ctrl+d | End the highlighted session, on its machine, and refresh the list. No confirmation; ending the current session also closes the picker. |
 
 Sessions are sorted by name within each machine. Duplicate names
 are safe: selection uses the hidden session ID. With no matches, Enter does not
@@ -85,7 +86,7 @@ the source pane regains server-side focus without switching the app back.
 
 ## Scope and limitations
 
-- No delete, rename, or directory discovery. Creating is limited to `home` on a host with no sessions.
+- No rename or directory discovery. Creating is limited to `home` on a host with no sessions.
 - Preview is plain text, refreshed when selection changes, not a live terminal.
   It shows the newest 200 lines from the active window's focused terminal,
   falling back to another terminal in that window. The current session previews
@@ -112,7 +113,7 @@ Python is only needed for tests; LuaJIT checks compatibility with Rex's Lua 5.1.
 ```sh
 luajit tests/init.lua "$PWD"
 python3 -m unittest discover -s tests -p 'test_*.py' -v
-bash -n scripts/picker.sh scripts/preview.sh
+bash -n scripts/*.sh
 ```
 
 The automated tests mock Rex and fzf; they do not alter running sessions.

@@ -52,6 +52,8 @@ elif args[:2] == ["client", "ls"]:
     else:
         clients = [{"client_id": "client:original", "info": {"kind": "app", "label": "mac"}}]
     print(json.dumps({"clients": clients}))
+elif args[0] == "kill":
+    pass
 elif args[0] == "new":
     print(json.dumps({"session_id": "session:created"}))
 elif args[:2] == ["session", "inspect"]:
@@ -185,6 +187,24 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(new[-2:], ["home", "--json"])
         self.assertIn("session_id=session:created", self.switched()[0])
         self.assertIn("home", (self.dir / "preview").read_text())
+
+    def test_delete_ends_sessions_on_the_right_server(self):
+        env = dict(self.env, REXESSIONS_REX=str(self.bin / "rex"), REXESSIONS_SERVER="unix:///tmp/local.sock")
+        for host, session in (("", "session:target"), ("Remote", "session:remote"), ("Empty", "new")):
+            subprocess.run(["/bin/bash", str(self.dir / "scripts/delete.sh"), host, session],
+                           env=env, check=True, timeout=10)
+        kills = [c for c in self.calls() if "kill" in c]
+        self.assertEqual(len(kills), 2)
+        self.assertEqual(kills[0][kills[0].index("-S") + 1], "unix:///tmp/local.sock")
+        self.assertEqual(kills[0][-1], "session:target")
+        self.assertEqual(kills[1][kills[1].index("-S") + 1], "Remote")
+
+    def test_picker_binds_ctrl_d_to_delete(self):
+        self.assertEqual(self.run_picker().returncode, 0)
+        args = json.loads((self.dir / "fzf.json").read_text())["args"]
+        bind = next(a for a in args if a.startswith("--bind=ctrl-d:"))
+        self.assertIn("delete.sh", bind)
+        self.assertIn("reload(", bind)
 
     def test_duplicate_names_switch_by_id(self):
         self.assertEqual(self.run_picker(choice="session:duplicate").returncode, 0)

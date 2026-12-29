@@ -49,50 +49,20 @@ jq -e --arg id "$origin_session" 'any(.sessions[]; .session_id == $id)' <<< "$se
     fail "the original session is no longer on this server"
 hosts=$("${rex[@]}" hosts --json 2>/dev/null | jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))')
 
-# Rows are HOST <tab> SESSION_ID <tab> DISPLAY; HOST is empty for this Mac.
-# A host with no sessions gets one row with the ID "new".
-session_rows() { # HOST SUFFIX
-    jq -r --arg host "$1" --arg suffix "$2" '
-        .sessions | sort_by((.label // .session_id) | ascii_downcase) | .[] |
-        $host + "\t" + .session_id + "\t" +
-        ((.label // .session_id) | gsub("[\u0000-\u001f\u007f]"; " ")) + $suffix
-    '
-}
-
-host_rows() { # HOST
-    local list rows
-    list=$("$REXESSIONS_REX" --autostart=false --timeout=3s -S "$1" ls --json 2>/dev/null) || return 0
-    if jq -e '(.sessions // []) | length == 0' <<< "$list" >/dev/null 2>&1; then
-        rows="$1"$'\tnew\t'"New Session ($1)"
-    else
-        rows=$(session_rows "$1" " ($1)" <<< "$list") || return 0
-    fi
-    # One write per host, so rows from hosts answering at once don't interleave.
-    printf '%s\n' "$rows"
-}
-
-# Local sessions appear at once; each host adds its rows when it answers, and
-# hosts that don't answer never appear. fzf shows rows as they arrive.
-all_rows() {
-    session_rows "" "" <<< "$sessions"
-    local host
-    while IFS= read -r host; do
-        [[ -n $host ]] && host_rows "$host" &
-    done <<< "$hosts"
-    wait
-}
-
-# %q quotes the installed path, including spaces and apostrophes, for Bash.
+# %q quotes the installed paths, including spaces and apostrophes, for Bash.
 printf -v preview_command '%q ' /bin/bash "$script_dir/preview.sh"
+printf -v rows_command '%q ' /bin/bash "$script_dir/rows.sh"
+printf -v delete_command '%q ' /bin/bash "$script_dir/delete.sh"
 # Process substitution, so a slow host can't delay closing the picker.
 selection=$(FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= SHELL=/bin/bash fzf \
         --delimiter=$'\t' --with-nth=3.. --no-multi \
         --layout=reverse --border=rounded --prompt='Sessions > ' \
-        --header='Enter switch | Esc cancel | Ctrl-/ preview | Ctrl-u/d scroll' \
+        --header='Enter switch | ctrl-d delete | Esc cancel | Ctrl-/ preview | Ctrl-u scroll up' \
         --preview="$preview_command {1} {2}" \
         --preview-window="right,$preview_size%,wrap,follow" \
-        --bind='ctrl-/:toggle-preview,ctrl-u:preview-half-page-up,ctrl-d:preview-half-page-down' \
-        < <(all_rows))
+        --bind='ctrl-/:toggle-preview,ctrl-u:preview-half-page-up' \
+        --bind="ctrl-d:execute-silent($delete_command {1} {2})+reload($rows_command)" \
+        < <(/bin/bash "$script_dir/rows.sh"))
 status=$?
 case $status in
     0) ;;
