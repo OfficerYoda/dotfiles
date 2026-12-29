@@ -122,6 +122,7 @@ end
 
 abbr oc opencode
 abbr occ "opencode --continue"
+abbr ocm "opencode mini"
 abbr cc claude
 
 abbr cbc fish_clipboard_copy

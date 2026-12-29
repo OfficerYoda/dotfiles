@@ -16,6 +16,7 @@ Check and reload with `rex config check` and `rex config reload` (or
 | `Ctrl+r` | Rename tab |
 | `1`–`9` | Go to that tab in the current session |
 | `v` / `s` | Split right / down |
+| `e` | Split where there's most room (same as `Cmd+Enter`) |
 | `z` | Toggle zoom |
 | `x` | Close pane; closes the tab if it's the last pane |
 | `,` / `.` | Resize left / right by 20 |
