@@ -1,12 +1,31 @@
 function filecopy
-    if test -f "$argv[1]"
-        # Get the absolute path using fish's built-in realpath helper
-        set abs_path (realpath "$argv[1]")
-
-        # Pass it to the clipboard via AppleScript
-        osascript -e "set the clipboard to (posix file \"$abs_path\")"
-        echo "Copied $argv[1] to clipboard."
-    else
-        echo "Error: File '$argv[1]' not found."
+    if test (count $argv) -eq 0
+        echo "Usage: filecopy <file> [file ...]"
+        return 1
     end
+
+    set -l abs_paths
+    for f in $argv
+        if test -f "$f"
+            set -a abs_paths (realpath "$f")
+        else
+            echo "Error: File '$f' not found."
+            return 1
+        end
+    end
+
+    # Write all files to the clipboard via NSPasteboard (supports multiple files)
+    osascript -l JavaScript -e '
+        function run(argv) {
+            ObjC.import("AppKit");
+            const pb = $.NSPasteboard.generalPasteboard;
+            pb.clearContents;
+            const urls = $.NSMutableArray.array;
+            argv.forEach(p => urls.addObject($.NSURL.fileURLWithPath(p)));
+            pb.writeObjects(urls);
+            // Keep the process alive briefly; otherwise only the first item persists
+            delay(0.2);
+        }' $abs_paths >/dev/null
+
+    echo "Copied "(count $abs_paths)" file(s) to clipboard: $argv"
 end
