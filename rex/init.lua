@@ -57,6 +57,54 @@ for index = 1, 9 do
 	rex.bind("ctrl+;>" .. index, "session_tab_goto", { index = index })
 end
 
+-- Whether Neovim runs in the pane, so ctrl+h/j/k/l go to it and
+-- rex-navigator.nvim moves between its windows, handing off to Rex at an edge.
+-- Detection follows rex-navigator.nvim's own Rex companion.
+local function is_nvim(session_id, block_id)
+	local process = rex.block.call(
+		"com.superlogical.terminal",
+		"process",
+		{ session_id = session_id, block_id = block_id }
+	)
+	if not process then
+		return false
+	end
+	if process.foreground and process.foreground.name == "nvim" then
+		return true
+	end
+	for _, ancestor in ipairs(process.ancestors or {}) do
+		if ancestor.name == "nvim" then
+			return true
+		end
+	end
+	-- Neovim started by a wrapper: look for it in the foreground process group.
+	-- Shell prompts keep signals on, so only raw-mode panes need the ps scan.
+	local mode = rex.block.call(
+		"com.superlogical.terminal",
+		"input_mode",
+		{ session_id = session_id, block_id = block_id }
+	)
+	local pid = process.foreground and process.foreground.pid
+	if not pid or (mode and mode.signals == true) then
+		return false
+	end
+	local ps = rex.exec({ "ps", "-A", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm=" }, { timeout = 0.5 })
+	if not ps or not ps.ok or ps.timed_out then
+		return false
+	end
+	local groups, editors = {}, {}
+	for line in ps.stdout:gmatch("[^\r\n]+") do
+		local p, group, state, command = line:match("^%s*(%d+)%s+(%d+)%s+(%S+)%s+(.+)$")
+		if p then
+			groups[tonumber(p)] = group
+			if not state:match("^[TXZtxz]") and command:gsub("%s+$", ""):match("([^/]+)$") == "nvim" then
+				editors[group] = true
+			end
+		end
+	end
+	return editors[groups[pid]] == true
+end
+
 -- tmux-style focus: moving back the way you came returns to the pane you left.
 -- In these fzf pickers the key goes to fzf instead, to move through the list.
 local pickers = { ["Restore minimized pane"] = true, rexessions = true, ["rexessions-projects"] = true }
@@ -75,6 +123,9 @@ rex.action({
 					return rex.client.queue("pane.send_key", { key = args.key })
 				end
 			end
+		end
+		if from and is_nvim(ctx.session_id, from) then
+			return rex.client.queue("pane.send_key", { key = args.key })
 		end
 		local target = came_from[from] and came_from[from][args.direction]
 		if not (target and rex.call("session.focus_block", { session_id = ctx.session_id, block_id = target })) then
