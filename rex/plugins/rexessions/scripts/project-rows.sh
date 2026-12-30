@@ -5,10 +5,13 @@
 # This Mac's folders come first; each host adds its rows when it answers over
 # ssh, and hosts that don't answer never appear.
 # Needs REXESSIONS_REX, REXESSIONS_SERVER and REXESSIONS_PROJECTS (see
-# init.lua) from projects.sh.
+# init.lua) from projects.sh. On another host, projects.sh also sets
+# REXESSIONS_MAC_ROWS, this Mac's rows from init.lua, and REXESSIONS_HERE,
+# the label of the host the popup runs on, which is listed without ssh.
+# REXESSIONS_MAC_ONLY=1, from init.lua, prints only this Mac's rows.
 set -uo pipefail
 
-rex=("$REXESSIONS_REX" --autostart=false --timeout=3s -S "$REXESSIONS_SERVER")
+. "$(dirname -- "${BASH_SOURCE[0]}")/hosts.sh"
 
 # quote PATH: the path as a word for sh, with a leading ~ meaning $HOME.
 quote() {
@@ -76,19 +79,27 @@ rows() {
 
 host_rows() { # HOST
     local target out kind h t
-    target=$(tr '[:upper:]' '[:lower:]' <<< "$1")
-    while IFS=$'\t' read -r kind h t; do
-        [[ $kind == ssh && $h == "$1" ]] && target=$t
-    done <<< "$REXESSIONS_PROJECTS"
-    out=$(script "$1" | ssh -o BatchMode=yes -o ConnectTimeout=3 -- "$target" sh -s 2>/dev/null) || return 0
+    if [[ $1 == "${REXESSIONS_HERE:-}" ]]; then
+        out=$(script "$1" | sh -s 2>/dev/null) || return 0
+    else
+        target=$(tr '[:upper:]' '[:lower:]' <<< "$1")
+        while IFS=$'\t' read -r kind h t; do
+            [[ $kind == ssh && $h == "$1" ]] && target=$t
+        done <<< "$REXESSIONS_PROJECTS"
+        out=$(script "$1" | ssh -o BatchMode=yes -o ConnectTimeout=3 -- "$target" sh -s 2>/dev/null) || return 0
+    fi
     out=$(rows "$1" " ($1)" <<< "$out")
     # One write per host, so rows from hosts answering at once don't interleave.
     [[ -n $out ]] && printf '%s\n' "$out"
 }
 
-script "" | sh -s 2>/dev/null | rows "" ""
+if [[ -n ${REXESSIONS_MAC_ROWS+set} ]]; then
+    [[ -z $REXESSIONS_MAC_ROWS ]] || printf '%s\n' "$REXESSIONS_MAC_ROWS"
+else
+    script "" | sh -s 2>/dev/null | rows "" ""
+fi
+[[ -z ${REXESSIONS_MAC_ONLY:-} ]] || exit 0
 while IFS= read -r host; do
     [[ -n $host ]] && host_rows "$host" &
-done < <("${rex[@]}" hosts --json 2>/dev/null |
-    jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))')
+done < <(host_labels)
 wait

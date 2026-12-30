@@ -52,9 +52,9 @@ rex+=(-S "$REXESSIONS_SERVER")
 if [[ -n ${REXESSIONS_HOME_SERVER:-} ]]; then
     # The popup's session is on this host, so focus goes back through its socket.
     origin_rex=("$REXESSIONS_REX" --autostart=false --timeout=3s ${inherited_server:+-S "$inherited_server"})
-    hosts=$("${rex[@]}" hosts --json 2>&1) || fail "could not reach the Mac at $REXESSIONS_SERVER: $hosts"
+    hosts=$("${rex[@]}" api call hosts.list 2>&1) || fail "could not reach the Mac at $REXESSIONS_SERVER: $hosts"
     REXESSIONS_HOSTS=$(jq -r '
-        .hosts[]?.host | select((.label // "") | test("^[^\t\n]+$")) |
+        .hosts[]? | select((.label // "") | test("^[^\t\n]+$")) |
         .label + "\t" + ((.endpoints // [])[0] // "")
     ' <<< "$hosts") || fail "could not read the Mac's hosts"
     export REXESSIONS_HOSTS
@@ -63,8 +63,7 @@ fi
 # known_host HOST: whether HOST is in rex hosts. Asked only after a pick, so
 # the list never waits for it.
 known_host() {
-    "${rex[@]}" hosts --json 2>/dev/null |
-        jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))' | grep -qxF -- "$1"
+    host_labels | grep -qxF -- "$1"
 }
 
 # remote_client HOST: print this Rex app's client ID on HOST. The app

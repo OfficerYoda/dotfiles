@@ -36,6 +36,5 @@ host_rows() { # HOST
     "${rex[@]}" -S "$REXESSIONS_SERVER" ls --json 2>/dev/null | session_rows "" ""
 while IFS= read -r host; do
     [[ -n $host ]] && host_rows "$host" &
-done < <("${rex[@]}" -S "$REXESSIONS_SERVER" hosts --json 2>/dev/null |
-    jq -r '.hosts[]?.host.label // empty | select(test("^[^\t\n]+$"))')
+done < <(host_labels)
 wait

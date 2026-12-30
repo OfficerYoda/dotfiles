@@ -7,6 +7,10 @@ client=${1:?client ID required}
 origin_session=${2:?session ID required}
 origin_block=${3:?source block ID required}
 export REXESSIONS_PROJECTS=${4:?project paths required}
+# On another host: this Mac's rows from init.lua, and the host's label.
+if (($# >= 6)); then
+    export REXESSIONS_MAC_ROWS=$5 REXESSIONS_HERE=$6
+fi
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 . "$script_dir/lib.sh"

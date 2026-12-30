@@ -19,6 +19,9 @@ or offline host never delays the picker.
 - **Remote Control** enabled in Rex Settings under Rex Server. This permits
   CLI-driven app actions, not only this plugin's session switching.
 - For remote hosts, the Rex app must be connected to that host.
+- To open the picker from a session on another host, **Tailscale** turned on
+  in this Mac's Rex Settings under Rex Server, and `bash`, `fzf`, `jq` and
+  `rex` on that host. See [Sessions on other hosts](#sessions-on-other-hosts).
 
 Rex's beta API changes; the installed server's `rex api describe` and the app's
 `rex -C CLIENT actions` are the source of truth.
@@ -85,6 +88,28 @@ dofile("/absolute/path/to/rexessions/init.lua").setup({
 The action returns immediately; fzf runs in its own terminal rather than keeping
 a Lua action waiting. Closing that terminal ends the picker. On normal exit,
 the source pane regains server-side focus without switching the app back.
+
+## Sessions on other hosts
+
+The picker also opens from a session on another host, such as one in
+`rex hosts`, and stays in that session. Its popup is a terminal in the
+session, so it runs on that host:
+
+- init.lua passes the scripts in the popup's command, and they are written to
+  `~/.cache/rexessions` on the host (`$XDG_CACHE_HOME/rexessions` when set)
+  each time it opens. Nothing is installed there by hand, and the copy always
+  matches this Mac's.
+- The scripts reach this Mac's Rex server at its Tailscale address, from
+  Rex's server status, and the other hosts at their endpoints in this Mac's
+  `rex hosts`. The host's own `rex hosts` and configuration are not used.
+- The list is the same as on this Mac: this Mac's sessions without a suffix,
+  and every host's, including the one the popup is on, as `name (Host)`.
+- If this Mac doesn't answer, the popup says so and nothing is listed.
+
+The project picker works the same way. init.lua lists this Mac's folders
+before the popup opens, the host the popup runs on lists its own folders
+without ssh, and other hosts are listed over ssh from that host, so they need
+ssh access from there.
 
 ## Project picker
 

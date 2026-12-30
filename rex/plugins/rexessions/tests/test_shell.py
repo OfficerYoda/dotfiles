@@ -36,9 +36,13 @@ sessions = [
 ]
 if args[0] == "whoami":
     print(json.dumps({"endpoint": "unix:///tmp/test%20rex.sock"}))
-elif args[0] == "hosts":
-    print(json.dumps({"hosts": [{"host": {"label": h, "endpoints": ["https://%s.example" % h.lower()]}}
+elif args[:3] == ["api", "call", "hosts.list"]:
+    print(json.dumps({"hosts": [{"label": h, "endpoints": ["https://%s.example" % h.lower()]}
                                 for h in ("Remote", "Empty", "Down")]}))
+elif args[0] == "hosts":
+    # Like rex hosts, the hosts of the machine it runs on, whatever -S says.
+    hosts = [] if os.environ.get("REXESSIONS_HOME_SERVER") else ("Remote", "Empty", "Down")
+    print(json.dumps({"hosts": [{"host": {"label": h}} for h in hosts]}))
 elif args[0] == "ls" and remote == "Remote":
     print(json.dumps({"sessions": [{"session_id": "session:remote", "label": "Far"}]}))
 elif args[0] == "ls" and remote == "Empty":
@@ -430,7 +434,8 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
         self.assertFalse(any("whoami" in c for c in calls))
-        self.assertEqual(self.server_of(next(c for c in calls if "hosts" in c)), "https://mac.example")
+        self.assertEqual(self.server_of(next(c for c in calls if "hosts.list" in c)), "https://mac.example")
+        self.assertFalse(any(c[-2:] == ["hosts", "--json"] for c in calls))
         rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
         self.assertIn("\tsession:source\tSource", rows)
         self.assertIn("Remote\tsession:remote\tFar (Remote)", rows)
@@ -458,6 +463,42 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("could not reach the Mac at https://down.example", result.stderr)
         self.assertFalse((self.dir / "fzf.json").exists())
+
+    def run_projects_away(self, spec, choice, host=""):
+        self.env.update(TEST_CASE="", TEST_CHOICE=choice, TEST_HOST=host)
+        mac_rows = "\t/mac/dev/app\tapp\t~/dev/app"
+        return subprocess.run(
+            ["/bin/bash", str(self.dir / "scripts/projects.sh"),
+             "client:original", "session:source", "block:source", spec, mac_rows, "Remote"],
+            env=dict(self.env, **self.away()), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+
+    def test_project_picker_on_another_host(self):
+        home, remote, spec, services = self.make_projects()
+        result = self.run_projects_away(spec, "/mac/dev/app")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
+        # The Mac's rows come from init.lua; the folders where the popup runs are the host's.
+        self.assertEqual(rows[0], "\t/mac/dev/app\tapp\t~/dev/app")
+        self.assertFalse(any(row.startswith("\t") and str(home) in row for row in rows))
+        self.assertIn("Remote\t%s\tMy-Service\t%s (Remote)" % (services / "My Service", services / "My Service"), rows)
+        ssh_targets = [c[1] for c in self.calls() if c[0] == "ssh"]
+        self.assertNotIn("remote", ssh_targets)
+        self.assertIn("empty", ssh_targets)
+        new = next(c for c in self.calls() if "new" in c)
+        self.assertEqual(self.server_of(new), "https://mac.example")
+        self.assertEqual(new[new.index("new") + 1:], ["app", "-c", "/mac/dev/app", "--json"])
+        switch = self.switched()[0]
+        self.assertEqual(self.server_of(switch), "https://mac.example")
+        self.assertEqual(switch[switch.index("-C") + 1], "client:original")
+
+    def test_project_picker_on_another_host_opens_there(self):
+        _, _, spec, services = self.make_projects()
+        result = self.run_projects_away(spec, str(services / "caddy"), host="Remote")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        new = next(c for c in self.calls() if "new" in c)
+        self.assertEqual(self.server_of(new), "https://remote.example")
+        switch = self.switched()[0]
+        self.assertEqual(self.server_of(switch), "https://remote.example")
 
     def test_delete_and_rename_use_the_macs_endpoints_away_from_it(self):
         env = dict(self.env, REXESSIONS_REX=str(self.bin / "rex"), REXESSIONS_SERVER="https://mac.example",

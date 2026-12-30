@@ -94,7 +94,8 @@ function M.setup(opts)
   end
 
   local popups = {}
-  local scripts = { "lib.sh", "hosts.sh", "picker.sh", "rows.sh", "preview.sh", "delete.sh", "rename.sh" }
+  local scripts = { "lib.sh", "hosts.sh", "picker.sh", "rows.sh", "preview.sh", "delete.sh", "rename.sh",
+    "projects.sh", "project-rows.sh" }
   -- On another host, the popup's terminal runs there and has none of these
   -- files. This writes the scripts it is given to the host's cache, then runs
   -- one with REXESSIONS_HOME_SERVER set to the Mac's address. The temporary
@@ -115,23 +116,35 @@ shift
 exec /bin/bash "$dir/$script" "$@"
 ]]
 
+  -- Call METHOD on this Mac's server. rex.call goes to the server that owns
+  -- the action's session, which may be another host, so this runs the rex CLI
+  -- on this Mac, where the action's commands run.
+  local function mac_call(method, call_args)
+    local bins = { "rex" }
+    local app = os.getenv("REX_APP")
+    if app then table.insert(bins, 1, app .. "/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex") end
+    local argv_tail = { "--autostart=false", "--timeout=3s", "api", "call", method }
+    if call_args then argv_tail[#argv_tail + 1] = rex.json.encode(call_args) end
+    local problem
+    for _, bin in ipairs(bins) do
+      local argv = { bin }
+      for _, value in ipairs(argv_tail) do argv[#argv + 1] = value end
+      local r, err = rex.exec(argv, { timeout = 5 })
+      if r and r.ok then
+        local result = rex.json.decode(r.stdout)
+        if type(result) == "table" then return result end
+      end
+      problem = err or (r and r.stderr)
+    end
+    return nil, method .. " on this Mac failed: " .. tostring(problem)
+  end
+
   -- This Mac's Rex server address over Tailscale, which other hosts can reach.
   local home_server
   local function home_endpoint(host)
     if home_server then return home_server end
-    local bins = { "rex" }
-    local app = os.getenv("REX_APP")
-    if app then table.insert(bins, 1, app .. "/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex") end
-    local status, problem
-    for _, bin in ipairs(bins) do
-      local r, err = rex.exec({ bin, "--autostart=false", "--timeout=3s", "api", "call", "server.status" }, { timeout = 5 })
-      if r and r.ok then
-        status = rex.json.decode(r.stdout)
-        break
-      end
-      problem = err or (r and r.stderr)
-    end
-    if type(status) ~= "table" then fail("could not read this Mac's server status: " .. tostring(problem)) end
+    local status, problem = mac_call("server.status")
+    if not status then fail(problem) end
     local tailscale = type(status.tailscale) == "table" and status.tailscale or {}
     local https = type(tailscale.https) == "table" and tailscale.https or {}
     local url = https.url or (tailscale.dns_name and "https://" .. tailscale.dns_name)
@@ -149,15 +162,19 @@ exec /bin/bash "$dir/$script" "$@"
     if not ctx.session_id or not client_id then
       fail("open from a Rex session; CLI calls also need client_id=CLIENT and -s SESSION")
     end
-    -- rex.call goes to the server that owns the session, which may be another
-    -- host where the app has another ID. rex.client.* goes to this Mac's server.
+    -- On another host the app has another ID, so its ID here is checked on this Mac.
     -- A CLI action receives the CLI connection ID, even when rex was given -C.
-    local client, client_err = rex.client.inspect{ client_id = client_id }
+    local host = type(ctx.server) == "string" and ctx.server ~= "" and ctx.server or nil
+    local client, client_err
+    if host then
+      client, client_err = mac_call("client.inspect", { client_id = client_id })
+    else
+      client, client_err = rex.call("client.inspect", { client_id = client_id })
+    end
     if not client then fail(client_err) end
     if not client.client.info or client.client.info.kind ~= "app" then
       fail("CLI launches need client_id=CLIENT with the Rex app ID from rex client ls")
     end
-    local host = type(ctx.server) == "string" and ctx.server ~= "" and ctx.server or nil
     local tail = extra(host)
     local view, err = rex.session.view{ session_id = ctx.session_id }
     if not view then fail(err) end
@@ -275,9 +292,17 @@ exec /bin/bash "$dir/$script" "$@"
       args = { client_id = "string?" },
       run = function(ctx, args)
         return popup(ctx, args, "rexessions-projects", "projects.sh", function(host)
-          -- project-rows.sh lists the folders of the machine it runs on as this Mac's.
-          if host then fail("the project picker opens only from a session on this Mac") end
-          return { spec }
+          if not host then return { spec } end
+          -- The popup runs on the host, so this Mac's folders are listed here.
+          local r, err = rex.exec({ "/bin/bash", directory .. "/scripts/project-rows.sh" }, {
+            env = { REXESSIONS_PROJECTS = spec, REXESSIONS_MAC_ONLY = "1",
+              PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" },
+            timeout = 10,
+          })
+          if not r or not r.ok then
+            fail("could not list this Mac's folders: " .. tostring(err or (r and r.stderr)))
+          end
+          return { spec, (r.stdout:gsub("\n$", "")), host }
         end)
       end,
     }

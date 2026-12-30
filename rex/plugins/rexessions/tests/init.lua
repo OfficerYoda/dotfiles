@@ -1,6 +1,6 @@
 local root = assert(arg[1], "pass the absolute project directory")
 local plugin = dofile(root .. "/init.lua")
-local action, binding, created, focused, view, execs, status
+local action, binding, created, focused, view, execs, status, remote
 local checks = 0
 local function check(value, message)
   assert(value, message)
@@ -11,7 +11,7 @@ local function rejects(fn, message)
   check(not ok and tostring(err):find(message, 1, true), tostring(err))
 end
 local function reset()
-  created, focused, binding, execs = {}, {}, nil, {}
+  created, focused, binding, execs, remote = {}, {}, nil, {}, false
   status = { tailscale = { https = { url = "https://mac-rex.example.ts.net" } } }
   view = {
     active_window_id = "window:one",
@@ -24,23 +24,33 @@ local function reset()
     action = function(a) action = a end,
     bind = function(key, name) binding = { key, name } end,
     layout = { block = function(b) return { block = b } end },
-    call = function(method)
-      check(method == "session.list", "rex.call only lists sessions")
-      return { sessions = {
-        { session_id = "session:b", label = "beta" }, { session_id = "session:a", label = "Alpha\tx" },
-        { session_id = "session:c" },
-      } }
+    call = function(method, args)
+      if method == "session.list" then
+        check(not remote, "remote popups must not list the host's sessions as the Mac's")
+        return { sessions = {
+          { session_id = "session:b", label = "beta" }, { session_id = "session:a", label = "Alpha\tx" },
+          { session_id = "session:c" },
+        } }
+      end
+      check(method == "client.inspect" and not remote, "inspect the client locally only for a Mac session")
+      return { client = { info = { kind = args.client_id == "client:cli" and "cli" or "app" } } }
     end,
-    client = {
-      inspect = function(args)
-        return { client = { info = { kind = args.client_id == "client:cli" and "cli" or "app" } } }
-      end,
-    },
-    exec = function(argv)
+    -- Rex 1.0 has no rex.client.inspect, only queue.
+    client = { queue = function() end },
+    exec = function(argv, opts)
       execs[#execs + 1] = argv
+      if argv[1] == "/bin/bash" then
+        check(argv[2]:sub(-24) == "/scripts/project-rows.sh" and opts.env.REXESSIONS_MAC_ONLY == "1", "Mac folders only")
+        return { ok = true, stdout = "\t/mac/dev\tdev\t~/dev\n" }
+      end
+      local method, encoded = argv[6], argv[7]
+      if method == "client.inspect" then
+        return { ok = true, stdout = { client = { info = {
+          kind = encoded.client_id == "client:cli" and "cli" or "app" } } } }
+      end
       return { ok = true, stdout = status }
     end,
-    json = { decode = function(text) return text end },
+    json = { decode = function(text) return text end, encode = function(value) return value end },
     session = {
       view = function(args)
         check(args.session_id == "session:source", "must scope the source session")
@@ -159,9 +169,7 @@ local function read(path)
   return text
 end
 reset()
-local listed = false
-local real_call = rex.call
-rex.call = function(...) listed = true return real_call(...) end
+remote = true
 actions = {}
 rex.action = function(a) actions[a.name] = a end
 plugin.setup({ hide = { "beta" }, projects = {} })
@@ -170,14 +178,15 @@ actions.rexessions.run(remote_ctx)
 local rcmd = created[1].layout.block.options.command
 check(rcmd[1] == "/bin/bash" and rcmd[2] == "-c" and rcmd[4] == "rexessions", "remote popup runs the bootstrap")
 check(rcmd[5] == "https://mac-rex.example.ts.net", "remote popup gets the Mac's address")
-check(execs[1][#execs[1]] == "server.status", "address from the Mac's server status")
-check(not listed, "remote popup must not list the host's sessions as the Mac's")
+check(execs[1][6] == "client.inspect" and execs[1][7].client_id == ctx.client_id, "app checked on the Mac")
+check(execs[2][6] == "server.status", "address from the Mac's server status")
 local sep
 for i = 6, #rcmd do if rcmd[i] == "--" then sep = i break end end
 check(sep and (sep - 6) % 2 == 0, "scripts come in name and content pairs")
 local shipped = {}
 for i = 6, sep - 1, 2 do shipped[rcmd[i]] = rcmd[i + 1] end
-for _, name in ipairs({ "lib.sh", "hosts.sh", "picker.sh", "rows.sh", "preview.sh", "delete.sh", "rename.sh" }) do
+for _, name in ipairs({ "lib.sh", "hosts.sh", "picker.sh", "rows.sh", "preview.sh", "delete.sh", "rename.sh",
+  "projects.sh", "project-rows.sh" }) do
   check(shipped[name] == read(root .. "/scripts/" .. name), "ships " .. name)
 end
 check(rcmd[sep + 1] == "picker.sh" and rcmd[sep + 2] == ctx.client_id and rcmd[sep + 3] == ctx.session_id, "remote argv")
@@ -185,8 +194,21 @@ check(rcmd[sep + 4] == ctx.block_id and rcmd[sep + 5] == "55" and rcmd[sep + 6] 
   "remote picker gets no local rows")
 view.windows[1].layers[2] = nil
 actions.rexessions.run(remote_ctx)
-check(#created == 2 and #execs == 1, "the Mac's address is asked for once")
-rejects(function() actions.rexessions_projects.run(remote_ctx) end, "only from a session on this Mac")
+check(#created == 2 and #execs == 3, "the Mac's address is asked for once")
+actions.rexessions_projects.run(remote_ctx)
+local pr = created[3].layout.block.options.command
+check(pr[#pr - 6] == "projects.sh" and pr[#pr - 3] == ctx.block_id, "remote project picker runs projects.sh")
+check(pr[#pr - 1] == "\t/mac/dev\tdev\t~/dev" and pr[#pr] == "Chimaera", "Mac folders and the host's label")
+local real_exec = rex.exec
+rex.exec = function(argv, opts)
+  if argv[1] == "/bin/bash" then return { ok = false, stderr = "no fd" } end
+  return real_exec(argv, opts)
+end
+view.windows[1].layers[3] = nil
+rejects(function() actions.rexessions_projects.run(remote_ctx) end, "could not list this Mac's folders")
+rejects(function()
+  actions.rexessions.run({ session_id = ctx.session_id, client_id = "client:cli", server = "Chimaera" })
+end, "CLI launches need client_id=CLIENT")
 
 -- Run the bootstrap for real, with a script that prints what it was given.
 local cache = os.tmpname()
@@ -207,17 +229,20 @@ check(read(cache .. "/rexessions/picker.sh") == read(root .. "/scripts/picker.sh
 os.execute("rm -rf " .. shell_quote(cache))
 
 reset()
+remote = true
 status = {}
 plugin.setup({ key = false })
 rejects(function() action.run(remote_ctx) end, "turn on Tailscale")
 reset()
+remote = true
 status = { tailscale = { dns_name = "mac.example.ts.net" } }
 plugin.setup({ key = false })
 action.run(remote_ctx)
 check(created[1].layout.block.options.command[5] == "https://mac.example.ts.net", "address from the DNS name")
 reset()
+remote = true
 rex.exec = function() return { ok = false, stderr = "boom" } end
 plugin.setup({ key = false })
-rejects(function() action.run(remote_ctx) end, "server status: boom")
+rejects(function() action.run(remote_ctx) end, "client.inspect on this Mac failed: boom")
 
 print("Lua: " .. checks .. " checks passed")
