@@ -6,8 +6,7 @@ prefix in the command execution output.
 When I say "ntfy me" (or "notify me"), notify me with a curl to
 `ntfy.officeryoda.dev/me`: `curl -d "<message>" https://ntfy.officeryoda.dev/me`
 
-I have a VPS called `chimaera`. It's on the same Tailscale tailnet as this
-device and you can reach it with `ssh chimaera`.
+I have a VPS called `chimaera`. You can reach it with `ssh chimaera`.
 
 ## Commits
 
