@@ -23,7 +23,9 @@ while args and args[0].startswith("-"):
     else:
         args = args[1:]
 case = os.environ.get("TEST_CASE", "")
-remote = "" if server.startswith("unix://") else server
+endpoints = {"https://mac.example": "", "https://remote.example": "Remote",
+             "https://empty.example": "Empty", "https://down.example": "Down"}
+remote = "" if server.startswith("unix://") else endpoints.get(server, server)
 if remote == "Down":
     sys.exit("host could not be reached")
 sessions = [
@@ -35,7 +37,8 @@ sessions = [
 if args[0] == "whoami":
     print(json.dumps({"endpoint": "unix:///tmp/test%20rex.sock"}))
 elif args[0] == "hosts":
-    print(json.dumps({"hosts": [{"host": {"label": h}} for h in ("Remote", "Empty", "Down")]}))
+    print(json.dumps({"hosts": [{"host": {"label": h, "endpoints": ["https://%s.example" % h.lower()]}}
+                                for h in ("Remote", "Empty", "Down")]}))
 elif args[0] == "ls" and remote == "Remote":
     print(json.dumps({"sessions": [{"session_id": "session:remote", "label": "Far"}]}))
 elif args[0] == "ls" and remote == "Empty":
@@ -413,6 +416,61 @@ class ShellTests(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertIn("focus", self.calls()[-1])
                 self.assertEqual(len(self.switched()), 1 if case == "denied" else 0)
+
+    def away(self):
+        # A popup on another host: init.lua passes the Mac's address, and Rex
+        # gives the popup that host's own socket.
+        return {"REXESSIONS_HOME_SERVER": "https://mac.example", "REX_SERVER": "unix:///tmp/host.sock"}
+
+    def server_of(self, call):
+        return call[call.index("-S") + 1]
+
+    def test_picker_on_another_host_reaches_hosts_through_the_macs_endpoints(self):
+        result = self.run_picker(choice="session:remote", host="Remote", env=self.away())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertFalse(any("whoami" in c for c in calls))
+        self.assertEqual(self.server_of(next(c for c in calls if "hosts" in c)), "https://mac.example")
+        rows = json.loads((self.dir / "fzf.json").read_text())["rows"]
+        self.assertIn("\tsession:source\tSource", rows)
+        self.assertIn("Remote\tsession:remote\tFar (Remote)", rows)
+        self.assertIn("Empty\tnew\tNew Session (Empty)", rows)
+        remote_ls = [c for c in calls if "ls" in c and "client" not in c and self.server_of(c) != "https://mac.example"]
+        self.assertEqual(sorted(self.server_of(c) for c in remote_ls),
+                         ["https://down.example", "https://empty.example", "https://remote.example"])
+        self.assertIn("https://remote.example", next(c for c in calls if "inspect" in c and "session:remote" in c))
+        switch = self.switched()[0]
+        self.assertEqual(self.server_of(switch), "https://remote.example")
+        self.assertEqual(switch[switch.index("-C") + 1], "client:Remote")
+        self.assertEqual(self.server_of(calls[-1]), "unix:///tmp/host.sock")
+        self.assertEqual(calls[-1][-4:], ["focus", "-s", "session:source", "block:source"])
+
+    def test_picker_on_another_host_switches_to_a_mac_session_through_the_mac(self):
+        result = self.run_picker(env=self.away())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        switch = self.switched()[0]
+        self.assertEqual(self.server_of(switch), "https://mac.example")
+        self.assertEqual(switch[switch.index("-C") + 1], "client:original")
+
+    def test_picker_on_another_host_says_when_the_mac_is_unreachable(self):
+        env = dict(self.away(), REXESSIONS_HOME_SERVER="https://down.example")
+        result = self.run_picker(env=env)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("could not reach the Mac at https://down.example", result.stderr)
+        self.assertFalse((self.dir / "fzf.json").exists())
+
+    def test_delete_and_rename_use_the_macs_endpoints_away_from_it(self):
+        env = dict(self.env, REXESSIONS_REX=str(self.bin / "rex"), REXESSIONS_SERVER="https://mac.example",
+                   REXESSIONS_HOSTS="Empty\t\nRemote\thttps://remote.example", TEST_RENAME="far 2")
+        for script, extra in (("delete.sh", []), ("rename.sh", ["Far (Remote)"])):
+            subprocess.run(["/bin/bash", str(self.dir / "scripts" / script), "Remote", "session:remote"] + extra,
+                           env=env, check=True, capture_output=True, timeout=10)
+        subprocess.run(["/bin/bash", str(self.dir / "scripts/delete.sh"), "Empty", "session:x"],
+                       env=env, check=True, timeout=10)
+        kills = [c for c in self.calls() if "kill" in c]
+        self.assertEqual([self.server_of(c) for c in kills], ["https://remote.example", "Empty"])
+        rename = next(c for c in self.calls() if "rename" in c)
+        self.assertEqual(self.server_of(rename), "https://remote.example")
 
 
 if __name__ == "__main__":

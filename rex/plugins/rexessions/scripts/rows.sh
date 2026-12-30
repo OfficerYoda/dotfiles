@@ -7,6 +7,7 @@
 set -uo pipefail
 
 rex=("$REXESSIONS_REX" --autostart=false --timeout=3s)
+. "$(dirname -- "${BASH_SOURCE[0]}")/hosts.sh"
 
 session_rows() { # HOST SUFFIX
     jq -r --arg host "$1" --arg suffix "$2" --arg hide "${REXESSIONS_HIDE:-}" '
@@ -20,7 +21,7 @@ session_rows() { # HOST SUFFIX
 
 host_rows() { # HOST
     local list rows
-    list=$("${rex[@]}" -S "$1" ls --json 2>/dev/null) || return 0
+    list=$("${rex[@]}" -S "$(server_for "$1")" ls --json 2>/dev/null) || return 0
     if jq -e '(.sessions // []) | length == 0' <<< "$list" >/dev/null 2>&1; then
         rows="$1"$'\tnew\t'"New Session ($1)"
     else

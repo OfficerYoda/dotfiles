@@ -11,7 +11,10 @@ session=${2:-}
 current=${3:-}
 current=${current% ($host)}
 [[ $session == session:* ]] || exit 0
-rex=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "${host:-$REXESSIONS_SERVER}")
+. "$(dirname -- "${BASH_SOURCE[0]}")/hosts.sh"
+server=$REXESSIONS_SERVER
+[[ -z $host ]] || server=$(server_for "$host")
+rex=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$server")
 
 name=$(FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE= fzf \
     --layout=reverse --border=rounded --no-info --prompt='New name > ' \

@@ -94,6 +94,54 @@ function M.setup(opts)
   end
 
   local popups = {}
+  local scripts = { "lib.sh", "hosts.sh", "picker.sh", "rows.sh", "preview.sh", "delete.sh", "rename.sh" }
+  -- On another host, the popup's terminal runs there and has none of these
+  -- files. This writes the scripts it is given to the host's cache, then runs
+  -- one with REXESSIONS_HOME_SERVER set to the Mac's address. The temporary
+  -- file and mv keep a running picker's script from changing under it.
+  local bootstrap = [[
+dir=${XDG_CACHE_HOME:-$HOME/.cache}/rexessions
+fail() { printf 'rexessions: %s\n\nPress any key to close.\n' "$1" >&2; IFS= read -r -s -n 1; exit 1; }
+mkdir -p "$dir" && chmod 700 "$dir" || fail "could not create $dir"
+export REXESSIONS_HOME_SERVER=$1
+shift
+while [ "$1" != -- ]; do
+    printf '%s' "$2" > "$dir/.$1.$$" && mv -f "$dir/.$1.$$" "$dir/$1" || fail "could not write $dir/$1"
+    shift 2
+done
+shift
+script=$1
+shift
+exec /bin/bash "$dir/$script" "$@"
+]]
+
+  -- This Mac's Rex server address over Tailscale, which other hosts can reach.
+  local home_server
+  local function home_endpoint(host)
+    if home_server then return home_server end
+    local bins = { "rex" }
+    local app = os.getenv("REX_APP")
+    if app then table.insert(bins, 1, app .. "/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex") end
+    local status, problem
+    for _, bin in ipairs(bins) do
+      local r, err = rex.exec({ bin, "--autostart=false", "--timeout=3s", "api", "call", "server.status" }, { timeout = 5 })
+      if r and r.ok then
+        status = rex.json.decode(r.stdout)
+        break
+      end
+      problem = err or (r and r.stderr)
+    end
+    if type(status) ~= "table" then fail("could not read this Mac's server status: " .. tostring(problem)) end
+    local tailscale = type(status.tailscale) == "table" and status.tailscale or {}
+    local https = type(tailscale.https) == "table" and tailscale.https or {}
+    local url = https.url or (tailscale.dns_name and "https://" .. tailscale.dns_name)
+    if type(url) ~= "string" or url == "" then
+      fail("turn on Tailscale in Rex Settings > Server, so " .. host .. " can reach this Mac")
+    end
+    home_server = url
+    return url
+  end
+
   -- Open SCRIPT in a floating terminal labeled LABEL, or focus the one this
   -- client already has open in the window.
   local function popup(ctx, args, label, script, extra)
@@ -101,12 +149,16 @@ function M.setup(opts)
     if not ctx.session_id or not client_id then
       fail("open from a Rex session; CLI calls also need client_id=CLIENT and -s SESSION")
     end
+    -- rex.call goes to the server that owns the session, which may be another
+    -- host where the app has another ID. rex.client.* goes to this Mac's server.
     -- A CLI action receives the CLI connection ID, even when rex was given -C.
-    local client, client_err = rex.call("client.inspect", { client_id = client_id })
+    local client, client_err = rex.client.inspect{ client_id = client_id }
     if not client then fail(client_err) end
     if not client.client.info or client.client.info.kind ~= "app" then
       fail("CLI launches need client_id=CLIENT with the Rex app ID from rex client ls")
     end
+    local host = type(ctx.server) == "string" and ctx.server ~= "" and ctx.server or nil
+    local tail = extra(host)
     local view, err = rex.session.view{ session_id = ctx.session_id }
     if not view then fail(err) end
 
@@ -140,8 +192,21 @@ function M.setup(opts)
       popups[key] = nil
     end
 
-    local command = { "/bin/bash", directory .. "/scripts/" .. script, client_id, ctx.session_id, origin }
-    for _, value in ipairs(extra) do command[#command + 1] = value end
+    local command
+    if not host then
+      command = { "/bin/bash", directory .. "/scripts/" .. script, client_id, ctx.session_id, origin }
+    else
+      command = { "/bin/bash", "-c", bootstrap, "rexessions", home_endpoint(host) }
+      for _, name in ipairs(scripts) do
+        local file, open_err = io.open(directory .. "/scripts/" .. name, "rb")
+        if not file then fail(open_err) end
+        command[#command + 1] = name
+        command[#command + 1] = file:read("*a")
+        file:close()
+      end
+      for _, value in ipairs({ "--", script, client_id, ctx.session_id, origin }) do command[#command + 1] = value end
+    end
+    for _, value in ipairs(tail) do command[#command + 1] = value end
     local layer, layer_err = rex.session.new_layer{
       session_id = ctx.session_id,
       window_id = window.window_id,
@@ -190,9 +255,12 @@ function M.setup(opts)
     keywords = "session switch fuzzy fzf preview",
     args = { client_id = "string?" },
     run = function(ctx, args)
-      return popup(ctx, args, "rexessions", "picker.sh",
-        { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))), local_rows() or "",
-          table.concat(config.hide, "\n") })
+      return popup(ctx, args, "rexessions", "picker.sh", function(host)
+        -- On another host, session.list would list that host's sessions, so
+        -- rows.sh asks the Mac instead.
+        return { tostring(math.max(1, math.min(99, math.floor(config.preview * 100)))),
+          not host and local_rows() or "", table.concat(config.hide, "\n") }
+      end)
     end,
   }
 
@@ -206,7 +274,11 @@ function M.setup(opts)
       keywords = "session new project folder directory fuzzy fzf",
       args = { client_id = "string?" },
       run = function(ctx, args)
-        return popup(ctx, args, "rexessions-projects", "projects.sh", { spec })
+        return popup(ctx, args, "rexessions-projects", "projects.sh", function(host)
+          -- project-rows.sh lists the folders of the machine it runs on as this Mac's.
+          if host then fail("the project picker opens only from a session on this Mac") end
+          return { spec }
+        end)
       end,
     }
     if projects.key then rex.bind(projects.key, "rexessions_projects") end

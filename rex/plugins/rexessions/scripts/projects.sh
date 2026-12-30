@@ -34,7 +34,7 @@ name=${rest%%$'\t'*}
 if [[ -z $host ]]; then
     target=("${rex[@]}")
 else
-    target=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$host")
+    target=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$(server_for "$host")")
 fi
 
 # A name another session on that machine already has is left to Rex's random names.

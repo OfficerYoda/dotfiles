@@ -6,5 +6,8 @@ set -uo pipefail
 host=${1:-}
 session=${2:-}
 [[ $session == session:* ]] || exit 0
-rex=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "${host:-$REXESSIONS_SERVER}")
+. "$(dirname -- "${BASH_SOURCE[0]}")/hosts.sh"
+server=$REXESSIONS_SERVER
+[[ -z $host ]] || server=$(server_for "$host")
+rex=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$server")
 "${rex[@]}" kill "$session" >/dev/null 2>&1 || :

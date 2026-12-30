@@ -11,7 +11,8 @@ fi
 [[ $session == session:* ]] || exit 0
 rex=("${REXESSIONS_REX:-${REX_BIN_DIR:+$REX_BIN_DIR/}rex}" --autostart=false --timeout=2s)
 if [[ -n $host ]]; then
-    rex+=(-S "$host")
+    . "$(dirname -- "${BASH_SOURCE[0]}")/hosts.sh"
+    rex+=(-S "$(server_for "$host")")
 elif [[ -n ${REXESSIONS_SERVER:-} ]]; then
     rex+=(-S "$REXESSIONS_SERVER")
 fi

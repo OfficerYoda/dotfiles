@@ -59,7 +59,7 @@ fi
 
 known_host "$host" || fail "the selection is not a host from this list"
 [[ $target == new || $target == session:* ]] || fail "the selection is not a session ID from this list"
-remote=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$host")
+remote=("$REXESSIONS_REX" --autostart=false --timeout=5s -S "$(server_for "$host")")
 
 if [[ $target == new ]]; then
     # Without -c, a terminal on another host starts in the home directory.
